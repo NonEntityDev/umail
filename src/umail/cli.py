@@ -1,21 +1,18 @@
 """Command line interface for umail."""
 
-from dataclasses import dataclass
+import logging
 from pathlib import Path
-from typing import Annotated, cast
+from typing import Annotated
 
 import typer
 
-from umail.config import DEFAULT_CONFIG_PATH, Config, ConfigError, load_config
+from umail.config import DEFAULT_CONFIG_PATH
+from umail.context import AppContext
+from umail.init_config import command as init_config
+
+logger = logging.getLogger(__name__)
 
 app = typer.Typer(help="Read, reply and forward emails from IMAP accounts.")
-
-
-@dataclass(frozen=True)
-class AppContext:
-    """State shared with the commands through ``ctx.obj``."""
-
-    config: Config
 
 
 @app.callback()
@@ -32,16 +29,8 @@ def main(
     ] = DEFAULT_CONFIG_PATH,
 ) -> None:
     """Read, reply and forward emails from IMAP accounts."""
-    try:
-        config = load_config(config_path)
-    except ConfigError as e:
-        typer.echo(f"Error: {e}", err=True)
-        raise typer.Exit(code=1) from None
-    ctx.obj = AppContext(config=config)
+    logger.debug("Using configuration file %s", config_path)
+    ctx.obj = AppContext(config_path=config_path)
 
 
-@app.command("list")
-def list_messages(ctx: typer.Context) -> None:
-    """List messages (placeholder)."""
-    app_ctx = cast(AppContext, ctx.obj)
-    typer.echo(f"Not implemented yet. (imap: {app_ctx.config.imap.host})")
+init_config.register(app)

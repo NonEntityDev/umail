@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 def main() -> None:
     initialize_logging()
-    logger.info("Initializing umail...")
+    logger.debug("Initializing umail...")
     app(prog_name="umail")
 
 

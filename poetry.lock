@@ -978,4 +978,4 @@ typing-extensions = ">=4.15.0"
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.14"
-content-hash = "271ce812ddbd8e8996f51fbd1b648881822c244ac5ababe23bbf817e544293aa"
+content-hash = "ddfd5fff99a6695eac98d64b718c8101d142a192a127a4e53ce18745f06082b4"

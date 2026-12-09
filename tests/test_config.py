@@ -1,3 +1,4 @@
+import logging
 import os
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ from umail.config import (
     ServerConfig,
     load_config,
     resolve_password,
+    write_default_config,
 )
 
 
@@ -148,3 +150,26 @@ def test_password_command_expands_tilde(
     assert os.path.expanduser("~") == str(tmp_path)
 
     assert resolve_password(make_config("cat ~/pw")) == "hunter2"
+
+
+def test_load_config_logs_debug_without_secrets(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG, logger="umail.config")
+
+    load_config(write_config(tmp_path, VALID))
+
+    text = caplog.text
+    assert "Loading configuration from" in text
+    assert "imap=imap.example.com:993" in text
+    assert "echo secret" not in text
+
+
+def test_write_default_config_logs_debug(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG, logger="umail.config")
+
+    write_default_config(tmp_path / "c.yaml")
+
+    assert "Writing default configuration to" in caplog.text

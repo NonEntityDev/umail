@@ -18,6 +18,33 @@ DEFAULT_CONFIG_PATH = Path("~/.umail.yaml")
 PASSWORD_COMMAND_TIMEOUT_SECONDS = 60
 
 
+CONFIG_TEMPLATE = """\
+# umail configuration. Keep this file private: it names commands that umail runs.
+#
+# password_command is run WITHOUT a shell (no pipes, no $(...)) and must print
+# the password on stdout, e.g. "pass show mail/imap" or "gpg -qd ~/.umail.gpg".
+# security is one of: none, ssl, starttls.
+
+imap:
+  host: imap.example.com
+  port: 993
+  username: you@example.com
+  password_command: pass show umail/imap
+  security: ssl
+  name: Your Name
+  email: you@example.com
+
+smtp:
+  host: smtp.example.com
+  port: 587
+  username: you@example.com
+  password_command: pass show umail/smtp
+  security: starttls
+  name: Your Name
+  email: you@example.com
+"""
+
+
 class ConfigError(Exception):
     """The configuration is missing, unsafe or invalid."""
 
@@ -112,6 +139,7 @@ def load_config(path: Path | None = None) -> Config:
     :func:`resolve_password`.
     """
     path = (path or DEFAULT_CONFIG_PATH).expanduser()
+    logger.debug("Loading configuration from %s", path)
     try:
         _check_file_safety(path)
         with path.open(encoding="utf-8") as f:
@@ -126,10 +154,20 @@ def load_config(path: Path | None = None) -> Config:
     if not isinstance(raw, dict):
         raise ConfigError(f"{path} must contain a YAML mapping")
     root = cast(dict[str, object], raw)
-    return Config(
+    config = Config(
         imap=_parse_server(root, "imap"),
         smtp=_parse_server(root, "smtp"),
     )
+    logger.debug(
+        "Loaded configuration: imap=%s:%d (%s), smtp=%s:%d (%s)",
+        config.imap.host,
+        config.imap.port,
+        config.imap.security,
+        config.smtp.host,
+        config.smtp.port,
+        config.smtp.security,
+    )
+    return config
 
 
 def resolve_password(config: ServerConfig) -> str:
@@ -174,3 +212,25 @@ def resolve_password(config: ServerConfig) -> str:
     if not password:
         raise ConfigError("Password command produced no output")
     return password
+
+
+def write_default_config(path: Path, *, force: bool = False) -> Path:
+    """Create a configuration file with every expected attribute.
+
+    The file is created with mode 0600. An existing file is only replaced
+    when ``force`` is true. Returns the path that was written.
+    """
+    path = path.expanduser()
+    logger.debug("Writing default configuration to %s (force=%s)", path, force)
+    flags = os.O_WRONLY | os.O_CREAT | (os.O_TRUNC if force else os.O_EXCL)
+    try:
+        fd = os.open(path, flags, 0o600)
+    except FileExistsError:
+        raise ConfigError(f"{path} already exists (use --force to overwrite)") from None
+    except OSError as e:
+        raise ConfigError(f"Cannot write {path}: {e.strerror}") from e
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        os.fchmod(f.fileno(), 0o600)
+        f.write(CONFIG_TEMPLATE)
+    logger.debug("Default configuration written to %s with mode 0600", path)
+    return path
