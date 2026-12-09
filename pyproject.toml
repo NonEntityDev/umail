@@ -8,7 +8,8 @@ authors = [
 requires-python = ">=3.14"
 readme = "README.md"
 dependencies = [
-    "typer (>=0.29.3,<0.30.0)"
+    "typer (>=0.29.3,<0.30.0)",
+    "pyyaml (>=6.0.4,<7.0.0)"
 ]
 
 [project.scripts]
@@ -30,7 +31,8 @@ dev = [
     "ruff (>=0.17.6,<0.18.0)",
     "bandit (>=1.9.4,<2.0.0)",
     "poethepoet (>=0.49.0,<0.50.0)",
-    "basedpyright (>=1.40.2,<2.0.0)"
+    "basedpyright (>=1.40.2,<2.0.0)",
+    "types-pyyaml (>=6.0.12.20261206,<7.0.0.0)"
 ]
 
 [tool.pytest.ini_options]
@@ -44,7 +46,7 @@ line-length = 88
 select = ["E", "F", "I", "UP", "B", "SIM", "S"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+"tests/**" = ["S101", "S106"]
 
 [tool.mypy]
 strict = true
@@ -53,6 +55,7 @@ files = ["src", "tests"]
 [tool.basedpyright]
 include = ["src", "tests"]
 typeCheckingMode = "recommended"
+reportUnusedCallResult = false
 
 [tool.bandit]
 exclude_dirs = ["tests"]
