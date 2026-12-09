@@ -8,6 +8,7 @@ from typer.testing import CliRunner
 from tests.helpers import VALID, write_config
 from umail.cli import app
 from umail.config import ServerConfig
+from umail.folder.list_folders.command import style_flags
 from umail.imap import client
 from umail.imap.client import Folder, ImapError
 
@@ -85,3 +86,35 @@ def test_failing_password_command_is_a_clean_error(tmp_path: Path) -> None:
 
     assert result.exit_code == 1
     assert "not found" in result.output
+
+
+def test_folders_are_sorted_by_name_ascending(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fake_connect(_config: ServerConfig, _password: str) -> imaplib.IMAP4:
+        return cast(imaplib.IMAP4, cast(object, FakeConn()))
+
+    monkeypatch.setattr(client, "connect", fake_connect)
+
+    def fake_list(_conn: imaplib.IMAP4) -> list[Folder]:
+        names = ["Trash", "archive", "INBOX", "Banana", "Apple"]
+        return [Folder(n, "/", ()) for n in names]
+
+    monkeypatch.setattr(client, "list_folders", fake_list)
+
+    _, output = invoke(tmp_path)
+
+    order = [output.index(n) for n in ["Apple", "archive", "Banana", "INBOX", "Trash"]]
+    assert order == sorted(order)
+
+
+def test_special_use_flags_are_green_and_others_dim() -> None:
+    text = style_flags(("\\HasNoChildren", "\\Sent", "\\drafts"))
+
+    assert text.plain == "\\HasNoChildren \\Sent \\drafts"
+    styles = {text.plain[s.start : s.end]: str(s.style) for s in text.spans}
+    assert styles == {
+        "\\HasNoChildren": "dim",
+        "\\Sent": "green",
+        "\\drafts": "green",
+    }
