@@ -7,8 +7,9 @@ from typing import Annotated
 import typer
 
 from umail.config import DEFAULT_CONFIG_PATH
+from umail.config import command as config
 from umail.context import AppContext
-from umail.init_config import command as init_config
+from umail.folder import command as folder
 
 logger = logging.getLogger(__name__)
 
@@ -33,4 +34,5 @@ def main(
     ctx.obj = AppContext(config_path=config_path)
 
 
-init_config.register(app)
+config.register(app)
+folder.register(app)

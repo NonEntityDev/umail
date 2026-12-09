@@ -13,7 +13,7 @@ runner = CliRunner()
 def test_init_config_creates_loadable_private_file(tmp_path: Path) -> None:
     target = tmp_path / "umail.yaml"
 
-    result = runner.invoke(app, ["init-config", str(target)])
+    result = runner.invoke(app, ["config", "init", str(target)])
 
     assert result.exit_code == 0
     assert target.stat().st_mode & 0o777 == 0o600
@@ -23,7 +23,7 @@ def test_init_config_creates_loadable_private_file(tmp_path: Path) -> None:
 def test_init_config_falls_back_to_config_option(tmp_path: Path) -> None:
     target = tmp_path / "umail.yaml"
 
-    result = runner.invoke(app, ["--config", str(target), "init-config"])
+    result = runner.invoke(app, ["--config", str(target), "config", "init"])
 
     assert result.exit_code == 0
     assert target.exists()
@@ -34,7 +34,7 @@ def test_init_config_defaults_to_home_dotfile(
 ) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
 
-    result = runner.invoke(app, ["init-config"])
+    result = runner.invoke(app, ["config", "init"])
 
     assert result.exit_code == 0
     assert (tmp_path / ".umail.yaml").exists()
@@ -43,7 +43,7 @@ def test_init_config_defaults_to_home_dotfile(
 def test_init_config_refuses_to_overwrite(tmp_path: Path) -> None:
     target = write_config(tmp_path, "keep me\n")
 
-    result = runner.invoke(app, ["init-config", str(target)])
+    result = runner.invoke(app, ["config", "init", str(target)])
 
     assert result.exit_code == 1
     assert "already exists" in result.output
@@ -53,7 +53,7 @@ def test_init_config_refuses_to_overwrite(tmp_path: Path) -> None:
 def test_init_config_force_overwrites(tmp_path: Path) -> None:
     target = write_config(tmp_path, "replace me\n", mode=0o644)
 
-    result = runner.invoke(app, ["init-config", "--force", str(target)])
+    result = runner.invoke(app, ["config", "init", "--force", str(target)])
 
     assert result.exit_code == 0
     assert load_config(target).imap.port == 993

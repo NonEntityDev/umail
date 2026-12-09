@@ -1,4 +1,4 @@
-"""``umail init-config``: create a configuration file."""
+"""``umail config init``: create a configuration file."""
 
 from pathlib import Path
 from typing import Annotated, cast
@@ -39,4 +39,4 @@ def init_config(
 
 def register(app: typer.Typer) -> None:
     """Attach the command to ``app``."""
-    app.command("init-config")(init_config)
+    app.command("init")(init_config)
