@@ -1,0 +1,53 @@
+name: Release
+
+# Every push to main (a merged pull request) is checked, built and released.
+on:
+  push:
+    branches: [main]
+
+# One release at a time, so two merges never pick the same version.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write # to create the tag and the release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the tags decide the next version
+          fetch-tags: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install Poetry and the project
+        run: |
+          python -m pip install poetry
+          poetry install
+
+      - name: Check (lint, types, security, tests)
+        run: poetry run poe check
+
+      - name: Pick the version
+        id: version
+        run: echo "version=$(python scripts/next_version.py)" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: |
+          poetry version "${{ steps.version.outputs.version }}"
+          poetry build
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.version.outputs.version }}" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "umail ${{ steps.version.outputs.version }}" \
+            --generate-notes

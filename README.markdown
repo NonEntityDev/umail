@@ -989,8 +989,14 @@ file; it runs in a few seconds.
 
 ```sh
 poetry run poe test            # the tests only
-poetry run poe check           # lint, types, security scan and the tests
+poetry run poe check           # lint, types, security scan and the tests with coverage
+poetry run poe coverage        # tests, coverage report and the thresholds
 ```
+
+Coverage counts lines and branches (both sides of every `if`, loop and
+`except`) and the two are checked apart: `poe check` fails if lines are under
+95% or branches under 92% (`scripts/check_coverage.py`). Raise the numbers there
+as the tests improve, never lower them to get a change through.
 
 **Build the package.** This creates a wheel and a source archive in `dist/`:
 
@@ -1052,6 +1058,23 @@ if a rule is broken:
 To add a command: a service method and its DTO, a view, the command (with
 `register(app)`) and tests: a fake service for the command, fake connections for
 the service, DTOs for the view. See `src/umail/folder/` for an example.
+
+### Releases
+
+Every push to `main` (a merged pull request) runs `.github/workflows/release.yml`:
+it runs `poetry run poe check`, picks the next version, builds the wheel and
+the source archive, and creates a GitHub Release `vX.Y.Z` with both attached and
+generated notes. If the check fails, nothing is released.
+
+The version is `pyproject.toml`'s major and minor with the next free patch: while
+the file says `0.1.0`, the merges release `0.1.0`, `0.1.1`, `0.1.2`, and so on
+(`scripts/next_version.py` reads the existing `v*` tags). To start a new line,
+raise the version in `pyproject.toml` (`0.2.0`, `1.0.0`) in a pull request. The
+patch is set at build time, so `pyproject.toml` keeps the base version, and a
+clone reports it in `umail version`; an installed release reports its own.
+
+Install a release with `pipx install` and the URL of its wheel, found on the
+repository's Releases page.
 
 ### Golden output tests
 
