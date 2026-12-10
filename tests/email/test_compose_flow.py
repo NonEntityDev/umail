@@ -11,8 +11,15 @@ import pytest
 
 from tests.helpers import content
 from umail.compose.draft import Draft
-from umail.email.compose_flow import compose_and_send, with_options
-from umail.errors import InvalidInput, MailboxError, Refused, SendFailed
+from umail.email.compose_flow import Outcome, compose_and_send, with_options
+from umail.errors import (
+    InvalidInput,
+    MailboxError,
+    NotFound,
+    Refused,
+    SendFailed,
+    ServerError,
+)
 from umail.infra import editor
 from umail.models import Identity, SendReceipt
 from umail.services.container import Services
@@ -27,6 +34,14 @@ class FakeOutbox:
         self.sent: list[Draft] = []
         self.error: Exception | None = None
         self.refuse: Exception | None = None
+        self.drafts: list[Draft] = []
+        self.save_error: Exception | None = None
+
+    def save_to_drafts(self, draft: Draft) -> str:
+        if self.save_error:
+            raise self.save_error
+        self.drafts.append(draft)
+        return "Drafts"
 
     def identity(self) -> Identity:
         if self.refuse:
@@ -90,14 +105,18 @@ def test_a_confirmed_message_is_sent_and_on_sent_runs(
     answer(monkeypatch, "y\n")
     done: list[str] = []
 
-    compose_and_send(services, BLANK, on_sent=lambda: done.append("flagged"))
+    outcome = compose_and_send(
+        services, BLANK, on_sent=lambda: done.append("flagged")
+    )
+
+    assert outcome is Outcome.SENT and outbox.drafts == []
 
     assert [d.to for d in outbox.sent] == [("ana@x.com",)]
     assert done == ["flagged"]
     assert "Message sent to 1 recipient." in capsys.readouterr().out
 
 
-def test_declining_sends_nothing(
+def test_declining_saves_a_draft_instead(
     services: Services,
     outbox: FakeOutbox,
     edits: Edits,
@@ -108,10 +127,12 @@ def test_declining_sends_nothing(
     answer(monkeypatch, "\n")
     done: list[str] = []
 
-    compose_and_send(services, BLANK, on_sent=lambda: done.append("x"))
+    outcome = compose_and_send(services, BLANK, on_sent=lambda: done.append("x"))
 
+    assert outcome is Outcome.SAVED
     assert outbox.sent == [] and done == []
-    assert "Message not sent." in content(capsys.readouterr().out)[-1]
+    assert [d.to for d in outbox.drafts] == [("ana@x.com",)]
+    assert content(capsys.readouterr().out)[-1].endswith("Saved to Drafts. Not sent.")
 
 
 def test_an_unchanged_note_cancels(
@@ -120,7 +141,8 @@ def test_an_unchanged_note_cancels(
     edits: Edits,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    compose_and_send(services, BLANK)
+    assert compose_and_send(services, BLANK) is Outcome.ABANDONED
+    assert outbox.drafts == []
 
     assert outbox.sent == []
     assert "Nothing to send: the message was not changed." in capsys.readouterr().out
@@ -135,7 +157,8 @@ def test_an_empty_body_cancels(
 ) -> None:
     edits.steps.append(lambda _t: "---\nto: ana@x.com\n---\n")
 
-    compose_and_send(services, BLANK)
+    assert compose_and_send(services, BLANK) is Outcome.ABANDONED
+    assert outbox.drafts == []
 
     assert outbox.sent == []
     assert "the message is empty" in capsys.readouterr().out
@@ -234,6 +257,30 @@ def test_a_failed_send_keeps_the_message_in_a_private_file(
     assert saved[0].read_text() == FILLED
     assert stat.S_IMODE(saved[0].stat().st_mode) == 0o600
     assert str(info.value) == f"Cannot connect. Your message was saved to {saved[0]}"
+
+
+@pytest.mark.parametrize(
+    "error", [NotFound("No Drafts folder"), ServerError("Over quota")]
+)
+def test_a_draft_that_cannot_be_saved_is_kept_in_a_file(
+    services: Services,
+    outbox: FakeOutbox,
+    edits: Edits,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    error: MailboxError,
+) -> None:
+    edits.steps.append(lambda _t: FILLED)
+    answer(monkeypatch, "n\n")
+    outbox.save_error = error
+
+    with pytest.raises(type(error)) as info:
+        _ = compose_and_send(services, BLANK)
+
+    saved = list((tmp_path / "cache" / "umail").glob("draft-*.md"))
+    assert [path.read_text() for path in saved] == [FILLED]
+    assert str(info.value) == f"{error}. Your message was saved to {saved[0]}"
+    assert outbox.sent == []
 
 
 def test_with_options_adds_to_the_base_and_validates() -> None:

@@ -6,7 +6,7 @@ Field Value
 From Andre Silva <andre@example.com>
 To ana@x.com
 Subject Hello
-Send this message? [y/n] (n): Message not sent.
+Send this message? [y/n] (n): Saved to Drafts. Not sent.
 --- stderr ---
 --- lower layers ---
 --- editor opened new-message.md ---
@@ -19,3 +19,6 @@ attach: []
 ---
 
 
+--- appended to Drafts (\Draft \Seen) ---
+To: ana@x.com
+Subject: Hello

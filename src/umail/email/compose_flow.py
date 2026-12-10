@@ -1,12 +1,14 @@
 """The compose flow shared by ``email new``, ``forward`` and ``reply``.
 
 Edit a draft in the editor until it is valid, show a summary, ask for
-confirmation (never skippable), send, and keep the text if sending fails.
+confirmation (never skippable), then send. Declining saves a draft on the server;
+if that or the sending fails, the text is kept in a local file.
 """
 
 import logging
 from collections.abc import Callable
 from dataclasses import replace
+from enum import StrEnum
 from pathlib import Path
 
 from umail.compose.draft import (
@@ -28,6 +30,16 @@ from umail.views import compose as view
 logger = logging.getLogger(__name__)
 
 FILENAME = "new-message.md"
+
+
+class Outcome(StrEnum):
+    """What became of a message that was being written."""
+
+    SENT = "sent"
+    SAVED = "saved"
+    """Not sent: stored in the server's Drafts folder."""
+    ABANDONED = "abandoned"
+    """The note was left unchanged or empty; nothing is kept."""
 
 
 def with_options(
@@ -55,17 +67,18 @@ def with_options(
 
 def compose_and_send(
     services: Services, initial: Draft, on_sent: Callable[[], None] | None = None
-) -> None:
+) -> Outcome:
     """Edit ``initial`` in the editor, ask for confirmation and send it.
 
     ``on_sent`` runs after a successful send (e.g. to flag the original).
+    Declining the confirmation saves the message as a draft.
     """
     outbox = services.outbox
     identity = outbox.identity()
 
     text, draft = _edit(render_template(initial))
     if draft is None:
-        return
+        return Outcome.ABANDONED
     # These are not part of the note, so they are carried over from the start.
     draft = replace(
         draft,
@@ -77,23 +90,38 @@ def compose_and_send(
     view.show_review_intro()
     view.show_send_summary(identity, draft, attachment_summary(draft))
     if not confirm("Send this message?"):
-        view.show_not_sent()
-        return
+        _save_draft(services, draft, text)
+        return Outcome.SAVED
 
     try:
         with view.sending():
             receipt = outbox.send(draft)
     except SendFailed as e:
-        path = save_draft(text)
-        note = (
-            " (attachments of a forwarded message are not saved in it)"
-            if draft.forwarded
-            else ""
-        )
-        raise SendFailed(f"{e}. Your message was saved to {path}{note}") from e
+        raise SendFailed(_kept_locally(e, draft, text)) from e
     view.show_sent(receipt)
     if on_sent is not None:
         on_sent()
+    return Outcome.SENT
+
+
+def _save_draft(services: Services, draft: Draft, text: str) -> None:
+    """Store ``draft`` on the server, or ``text`` in a local file if that fails."""
+    try:
+        folder = services.outbox.save_to_drafts(draft)
+    except MailboxError as e:
+        raise type(e)(_kept_locally(e, draft, text)) from e
+    view.show_saved_to_drafts(folder)
+
+
+def _kept_locally(error: MailboxError, draft: Draft, text: str) -> str:
+    """Write ``text`` to a local file; returns the error message saying where."""
+    path = save_draft(text)
+    note = (
+        " (attachments of a forwarded message are not saved in it)"
+        if draft.forwarded
+        else ""
+    )
+    return f"{error}. Your message was saved to {path}{note}"
 
 
 def _edit(template: str) -> tuple[str, Draft | None]:

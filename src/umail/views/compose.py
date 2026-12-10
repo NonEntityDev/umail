@@ -90,8 +90,8 @@ def sending() -> Generator[None]:
         yield
 
 
-def show_not_sent() -> None:
-    out.print("Message not sent.")
+def show_saved_to_drafts(folder: str) -> None:
+    out.print(f"Saved to {folder}. Not sent.", markup=False)
 
 
 def show_sent(receipt: SendReceipt) -> None:

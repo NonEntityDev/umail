@@ -144,13 +144,13 @@ def test_sent_counts_recipients(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_simple_messages(capsys: pytest.CaptureFixture[str]) -> None:
-    view.show_not_sent()
+    view.show_saved_to_drafts("[bold]Drafts")
     view.show_nothing_changed()
     view.show_empty_message()
     view.show_marked_answered(7)
 
     assert content(capsys.readouterr().out) == [
-        "Message not sent.",
+        "Saved to [bold]Drafts. Not sent.",
         "Nothing to send: the message was not changed.",
         "Nothing to send: the message is empty.",
         "Marked message 7 as answered.",

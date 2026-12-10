@@ -13,7 +13,7 @@ from umail.cli import app
 from umail.config import ServerConfig
 from umail.imap import client as imap_client
 from umail.imap import messages
-from umail.imap.client import ImapError
+from umail.imap.client import Folder, ImapError
 from umail.infra import editor
 from umail.smtp import client as smtp_client
 
@@ -42,6 +42,7 @@ class Recorder:
         self.initial: list[str] = []
         self.edit: Callable[[str], str] = lambda text: text
         self.sent: list[tuple[EmailMessage, list[str]]] = []
+        self.drafts: list[tuple[str, bytes]] = []
         self.fetch_error: ImapError | None = None
 
 
@@ -87,6 +88,14 @@ def rec(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Recorder:
     monkeypatch.setattr(messages, "mark_seen", mark_seen)
     monkeypatch.setattr(editor, "edit_in_editor", edit)
     monkeypatch.setattr(smtp_client, "send", send)
+    def list_folders(_conn: imaplib.IMAP4) -> list[Folder]:
+        return [Folder("Drafts", "/", ("\\Drafts",))]
+
+    def append(_conn: imaplib.IMAP4, folder: str, data: bytes, _flags: str) -> None:
+        state.drafts.append((folder, data))
+
+    monkeypatch.setattr(messages, "list_folders", list_folders)
+    monkeypatch.setattr(messages, "append_message", append)
     return state
 
 
@@ -209,7 +218,8 @@ def test_declining_sends_nothing(tmp_path: Path, rec: Recorder) -> None:
     code, output = run(tmp_path, "123", answer="n\n")
 
     assert code == 0
-    assert "Message not sent." in output
+    assert "Saved to Drafts. Not sent." in output
+    assert [folder for folder, _ in rec.drafts] == ["Drafts"]
     assert rec.sent == []
 
 

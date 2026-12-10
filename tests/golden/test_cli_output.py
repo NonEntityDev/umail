@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from tests.golden.harness import World, assert_golden, make_raw, run_scenario
-from umail.imap.client import FolderRename, FolderToDelete, ImapError
+from umail.imap.client import Folder, FolderRename, FolderToDelete, ImapError
 from umail.imap.locate import Location
 from umail.infra.editor import EditorError
 from umail.smtp.client import SendError
@@ -36,6 +36,11 @@ class Scenario:
 
 def compose(world: World, *edits: Callable[[str], str | bytes]) -> None:
     world.edits.extend(edits)
+
+
+def setup_declined(world: World) -> None:
+    world.folders.append(Folder("Drafts", "/", ("\\Drafts",)))
+    compose(world, fill_new)
 
 
 def fill_new(text: str) -> str:
@@ -362,7 +367,13 @@ SCENARIOS = [
         "y\n",
         lambda w: compose(w, fill_new),
     ),
-    Scenario("new_declined", ("email", "new"), "n\n", lambda w: compose(w, fill_new)),
+    Scenario("new_declined", ("email", "new"), "n\n", setup_declined),
+    Scenario(
+        "new_declined_without_drafts_folder",
+        ("email", "new"),
+        "n\n",
+        lambda w: compose(w, fill_new),
+    ),
     Scenario("new_unchanged_cancels", ("email", "new")),
     Scenario(
         "new_invalid_address_retry", ("email", "new"), "y\n", setup_invalid_then_valid

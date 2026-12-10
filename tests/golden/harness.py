@@ -301,6 +301,7 @@ def install(monkeypatch: pytest.MonkeyPatch, world: World) -> None:
     patches: list[tuple[object, str, object]] = [
         (client, "connect", connect),
         (client, "list_folders", list_folders),
+        (messages, "list_folders", list_folders),
         (client, "create_folder", create_folder),
         (client, "find_folder", find_folder),
         (client, "plan_folder_deletion", plan),

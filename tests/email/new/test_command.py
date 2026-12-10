@@ -1,8 +1,9 @@
+import imaplib
 import stat
 from collections.abc import Callable
 from email.message import EmailMessage
 from pathlib import Path
-from typing import final
+from typing import cast, final
 
 import pytest
 from typer.testing import CliRunner
@@ -10,6 +11,9 @@ from typer.testing import CliRunner
 from tests.helpers import VALID, write_config
 from umail.cli import app
 from umail.config import ServerConfig
+from umail.imap import client as imap_client
+from umail.imap import messages
+from umail.imap.client import Folder
 from umail.infra import editor
 from umail.infra.editor import EditorError
 from umail.smtp import client
@@ -24,9 +28,16 @@ class Recorder:
     def __init__(self) -> None:
         self.initial: list[str] = []
         self.sent: list[tuple[ServerConfig, EmailMessage, list[str]]] = []
+        self.drafts: list[tuple[str, bytes]] = []
         self.edits: list[Callable[[str], str | bytes]] = []
         self.editor_error: EditorError | None = None
         self.send_error: SendError | None = None
+
+
+@final
+class FakeConn:
+    def logout(self) -> None:
+        pass
 
 
 @pytest.fixture
@@ -57,6 +68,19 @@ def recorder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Recorder:
 
     monkeypatch.setattr(editor, "edit_in_editor", fake_edit)
     monkeypatch.setattr(client, "send", fake_send)
+
+    def connect(_config: ServerConfig, _password: str) -> imaplib.IMAP4:
+        return cast(imaplib.IMAP4, cast(object, FakeConn()))
+
+    monkeypatch.setattr(imap_client, "connect", connect)
+    def list_folders(_conn: imaplib.IMAP4) -> list[Folder]:
+        return [Folder("Drafts", "/", ("\\Drafts",))]
+
+    def append(_conn: imaplib.IMAP4, folder: str, data: bytes, _flags: str) -> None:
+        rec.drafts.append((folder, data))
+
+    monkeypatch.setattr(messages, "list_folders", list_folders)
+    monkeypatch.setattr(messages, "append_message", append)
     return rec
 
 
@@ -97,7 +121,8 @@ def test_declining_sends_nothing(tmp_path: Path, recorder: Recorder) -> None:
     code, output = run(tmp_path, answer="n\n")
 
     assert code == 0
-    assert "Message not sent." in output
+    assert "Saved to Drafts. Not sent." in output
+    assert [folder for folder, _ in recorder.drafts] == ["Drafts"]
     assert recorder.sent == []
 
 
@@ -106,7 +131,8 @@ def test_the_default_answer_is_no(tmp_path: Path, recorder: Recorder) -> None:
 
     _, output = run(tmp_path, answer="\n")
 
-    assert "Message not sent." in output
+    assert "Saved to Drafts. Not sent." in output
+    assert [folder for folder, _ in recorder.drafts] == ["Drafts"]
     assert recorder.sent == []
 
 

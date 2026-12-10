@@ -864,9 +864,15 @@ Write the **message** here in Markdown.
   Closing it without changing anything cancels.
 - When the editor closes you are asked to review the message: a table in the
   style of `email list` lists the fields in this order (cc, bcc and attachments
-  only when there are some), and you must answer `y`. The default is no, and there
-  is no option to skip the question. An empty message or an unchanged note
-  cancels.
+  only when there are some), and you must answer `y` to send. The default is no,
+  and there is no option to skip the question. An empty message or an unchanged
+  note cancels.
+- **Answering no saves a draft.** The message goes to your server's Drafts folder
+  (the one marked `\Drafts`), attachments and hidden `Bcc` recipients included,
+  and `Saved to Drafts. Not sent.` is printed. `umail` cannot reopen a draft, so
+  finish it in another mail client. If it cannot be saved there, your text is kept
+  in a local file (see below) and the path is shown. To throw a message away
+  instead, close the editor without changing anything, or empty the file.
 
   ```
   Using mailbox mailbox.
@@ -1004,9 +1010,10 @@ attach: []
   original is not marked as read, answered or forwarded.
 - Closing the editor without changes cancels, so a forward with no recipient is not
   sent by accident. Everything else (the error banner for bad input, the
-  confirmation that cannot be skipped, no copy in the Sent folder, the saved draft
-  after a failed send) is as in section 7. The re-attached files are not part of
-  the saved draft; run the command again to resend.
+  confirmation that cannot be skipped, the draft saved when you answer no, no
+  copy in the Sent folder, the local file after a failed send) is as in section 7.
+  The re-attached files are part of a draft saved on the server but not of the
+  local file; run the command again to resend.
 - An attachment that cannot be decoded is skipped with a warning.
 
 ## 10. Reply to an email
@@ -1057,10 +1064,11 @@ attach: []
   `Message-ID` in the original, neither header is set.
 - **After a successful send** the original is marked as answered and read (flags
   `\Answered` and `\Seen`). If the server refuses that, you get a warning, since
-  the reply has already gone out. Declining the confirmation, cancelling or a
+  the reply has already gone out. Answering no (a draft is saved), cancelling or a
   failed send leave the original untouched.
 - Everything else (the error banner for bad input, the confirmation that cannot
-  be skipped, no copy in the Sent folder, the saved draft after a failed send,
+  be skipped, the draft saved when you answer no, no copy in the Sent folder, the
+  local file after a failed send,
   cancelling by closing the editor without changes) is as in section 7.
 
 ## Logging

@@ -1,0 +1,35 @@
+exit: 1
+--- stdout ---
+Using mailbox mailbox.
+Sending email. Please review and confirm.
+Field Value
+From Andre Silva <andre@example.com>
+To ana@x.com
+Subject Hello
+Send this message? [y/n] (n):
+--- stderr ---
+Error: No folder is marked as Drafts on this server. Your message was saved to <TMP>/cache/umail/draft-<STAMP>.md
+--- lower layers ---
+--- editor opened new-message.md ---
+---
+to: []
+cc: []
+bcc: []
+subject: ''
+attach: []
+---
+
+
+--- saved draft ---
+---
+to:
+  - ana@x.com
+cc: []
+bcc: []
+subject: Hello
+attach: []
+---
+
+Hi **there**
+second line
+
