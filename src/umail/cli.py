@@ -6,6 +6,7 @@ from typing import Annotated
 
 import typer
 
+from umail.attachment import command as attachment
 from umail.config import DEFAULT_CONFIG_PATH
 from umail.config import command as config
 from umail.context import AppContext
@@ -35,6 +36,7 @@ def main(
     ctx.obj = AppContext(config_path=config_path)
 
 
+attachment.register(app)
 config.register(app)
 email.register(app)
 folder.register(app)

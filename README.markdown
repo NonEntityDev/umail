@@ -4,7 +4,7 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 
 > Status: early development. Today it can create its configuration file, list
 > the folders of an IMAP account, search emails, move them to Trash or delete
-> them, read them in your editor (as a Markdown note, ready for Obsidian) and
+> them, list their attachments, read them in your editor (as a Markdown note, ready for Obsidian) and
 > write and send new emails. Replying and forwarding are planned.
 
 ## Commands at a glance
@@ -16,6 +16,7 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 | `umail email search` | List messages, newest first, unread by default ([section 4](#4-search-emails)). |
 | `umail email delete UID...` | Move messages to Trash, or `--hard` delete them ([section 5](#5-delete-emails)). |
 | `umail email read UID` | Open a message in `$EDITOR` and mark it as read ([section 6](#6-read-an-email)). |
+| `umail attachment list UID` | Show the name, size and type of a message's attachments ([section 8](#8-list-the-attachments-of-a-message)). |
 | `umail email new` | Write a Markdown message in `$EDITOR` and send it ([section 7](#7-write-a-new-email)). |
 
 Global option: `-c/--config PATH` (before the command) uses another settings
@@ -29,6 +30,7 @@ umail config init                  # once, then edit ~/.umail.yaml
 umail folder list                  # which folders exist
 umail email search                 # what is unread; note the UIDs
 umail email read 123               # read it (Vim: :w ~/notes/ to keep a copy)
+umail attachment list 123          # which files does it carry
 umail email delete 123             # move it to Trash, after confirming
 umail email new --to ana@x.com --subject "Hello"
 ```
@@ -433,6 +435,34 @@ Write the **message** here in Markdown.
   Bridge already do that for mail sent through SMTP.
 - The temporary file follows the same safety rules as `email read`: a private
   directory, removed when the editor closes (also on Ctrl-C, SIGHUP and SIGTERM).
+
+## 8. List the attachments of a message
+
+```sh
+poetry run python -m umail attachment list 123
+poetry run python -m umail attachment list 123 --folder Work
+```
+
+Shows a table without borders, in the order the attachments appear in the message:
+
+```
+Name                Size  Type
+Budget 2027.pdf  19.5 KB  application/pdf
+photos.zip        2.9 MB  application/zip
+notes.txt            2 B  text/plain
+```
+
+- The UID is the one shown by `umail email search`; `--folder`/`-f` defaults to
+  `INBOX`.
+- Sizes are those of the decoded files (what you would get when saving them), in
+  powers of 1024. To know them, the whole message is downloaded, so a message with
+  large attachments takes a moment.
+- The message is not marked as read.
+- The same rule as `email search` decides what is an attachment: a part marked as
+  an attachment, or with a file name and no disposition. Inline images are not
+  listed, and an attached `.eml` counts as one attachment. A part without a name is
+  shown as `(unnamed)`.
+- A message without attachments prints `Message 123 has no attachments.`
 
 ## Logging
 

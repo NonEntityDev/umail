@@ -66,6 +66,12 @@ def render(raw: bytes, *, uid: int, folder: str) -> RenderedMessage:
     return RenderedMessage("".join(parts), _filename(subject, sent))
 
 
+def list_attachments(raw: bytes) -> list[Attachment]:
+    """The attachments of a raw message (same rule as ``email search``)."""
+    msg = BytesParser(policy=policy.default).parsebytes(raw)
+    return list(_attachments(msg))
+
+
 def escape_markdown(text: str) -> str:
     r"""Neutralize what Obsidian could act on, while keeping the text readable.
 
