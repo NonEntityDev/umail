@@ -7,4 +7,4 @@ No messages found.
 --- stderr ---
 
 --- lower layers ---
-search INBOX unread limit=None
+search INBOX unread limit=None sort=date desc

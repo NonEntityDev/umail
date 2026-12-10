@@ -239,8 +239,12 @@ SCENARIOS = [
     Scenario(
         "search_all_limited", ("email", "list", "--status", "all", "--limit", "2")
     ),
+    Scenario("search_sorted_by_sender", ("email", "list", "--sort-by", "from")),
+    Scenario(
+        "search_oldest_first_limited",
+        ("email", "list", "--order", "asc", "--limit", "1"),
+    ),
     Scenario("search_other_folder", ("email", "list", "-f", "Work")),
-    Scenario("search_from_filter", ("email", "list", "--from", "Claro.com.br")),
     Scenario("search_none", ("email", "list"), setup=setup_no_messages),
     # email delete
     Scenario("delete_to_trash_confirmed", ("email", "delete", "103"), "y\n"),

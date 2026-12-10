@@ -7,10 +7,10 @@ import pytest
 
 from tests.helpers import VALID, write_config
 from umail.config import ServerConfig
-from umail.errors import InvalidInput, NotFound, Refused, ServerError
+from umail.errors import NotFound, Refused, ServerError
 from umail.imap import client, messages
 from umail.imap.client import ImapError, NotFoundError
-from umail.imap.messages import Message, Status
+from umail.imap.messages import Message, SortField, SortOrder, Status
 from umail.models import MessageDeletionPlan, MessageSummary, MoveResult
 from umail.services.connection import Connections
 from umail.services.credentials import Credentials
@@ -60,9 +60,14 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
         status: Status,
         limit: int | None,
         sender: str | None = None,
+        sort_by: SortField = SortField.DATE,
+        order: SortOrder = SortOrder.DESC,
     ) -> list[Message]:
         origin = "" if sender is None else f" from {sender}"
-        state.log.append(f"search {folder} {status.value} {limit}{origin}")
+        state.log.append(
+            f"search {folder} {status.value} {limit} {sort_by.value} {order.value}"
+            + origin
+        )
         return list(KNOWN.values())
 
     def get(_c: imaplib.IMAP4, folder: str, uids: list[int]) -> list[Message]:
@@ -109,10 +114,10 @@ def service(tmp_path: Path) -> MessageService:
 
 
 def test_search_returns_summaries(service: MessageService, world: World) -> None:
-    result = service.search("Work", Status.ALL, 5)
+    result = service.list("Work", Status.ALL, 5)
 
     assert result == (summary(1), summary(2))
-    assert world.log == ["search Work all 5"]
+    assert world.log == ["search Work all 5 date desc"]
     assert world.logouts == 1
 
 
@@ -201,29 +206,22 @@ def test_server_failures_are_server_errors(
         _s: Status,
         _l: int | None,
         sender: str | None = None,
+        sort_by: SortField = SortField.DATE,
+        order: SortOrder = SortOrder.DESC,
     ) -> list[Message]:
-        del sender
+        del sender, sort_by, order
         raise ImapError("Search failed")
 
     monkeypatch.setattr(messages, "search_messages", search)
 
     with pytest.raises(ServerError, match="Search failed"):
-        _ = service.search("INBOX", Status.ALL, None)
+        _ = service.list("INBOX", Status.ALL, None)
     assert world.logouts == 1
 
 
-def test_search_passes_the_sender_trimmed(
+def test_list_passes_the_sort_to_the_imap_layer(
     service: MessageService, world: World
 ) -> None:
-    _ = service.search("INBOX", Status.ALL, None, "  Claro.COM.br ")
+    _ = service.list("Work", Status.READ, 3, SortField.SUBJECT, SortOrder.ASC)
 
-    assert world.log == ["search INBOX all None from Claro.COM.br"]
-
-
-@pytest.mark.parametrize("text", ["", "   ", "caf\u00e9", "a\x00b"])
-def test_search_refuses_unusable_senders(
-    service: MessageService, world: World, text: str
-) -> None:
-    with pytest.raises(InvalidInput):
-        _ = service.search("INBOX", Status.ALL, None, text)
-    assert world.log == []
+    assert world.log == ["search Work read 3 subject asc"]

@@ -16,7 +16,7 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 | `umail folder create PATH` | Create a folder and its missing parents ([section 3](#3-list-create-rename-and-delete-folders)). |
 | `umail folder delete PATH` | Delete a folder and its messages, after confirming ([section 3](#3-list-create-rename-and-delete-folders)). |
 | `umail folder rename PATH NEW_PATH` | Rename a folder or move it to another parent, with its subfolders ([section 3](#3-list-create-rename-and-delete-folders)). |
-| `umail email list` | List messages, newest first, unread by default; filter with `--from` ([section 4](#4-list-emails)). |
+| `umail email list` | List messages, newest first by default, unread by default; filter by folder and status, sort by date, sender or subject ([section 4](#4-list-emails)). |
 | `umail email move UID... FOLDER` | Move messages to another folder ([section 5](#5-delete-and-move-emails)). |
 | `umail email delete UID...` | Move messages to Trash, or `--hard` delete them ([section 5](#5-delete-and-move-emails)). |
 | `umail email read UID` | Open a message in `$EDITOR` and mark it as read ([section 6](#6-read-an-email)). |
@@ -38,8 +38,7 @@ umail folder list                  # which folders exist
 umail folder create Work/Clients   # make a new one
 umail folder rename Work/Clients Work/Customers   # change its name
 umail folder delete Work/Customers   # remove it again, after confirming
-umail email list                 # what is unread; note the UIDs
-umail email list --from claro.com.br   # only what a sender wrote
+umail email list                   # what is unread; note the UIDs
 umail email read 123               # read it (Vim: :w ~/notes/ to keep a copy)
 umail attachment list 123          # which files does it carry
 umail attachment save 123 "Budget 2027.pdf" ~/Downloads   # keep one of them
@@ -315,32 +314,39 @@ poetry run python -m umail email list                      # unread messages in 
 poetry run python -m umail email list --status all         # every message
 poetry run python -m umail email list --folder "Work" --status read
 poetry run python -m umail email list --status all --limit 20   # the 20 newest
-poetry run python -m umail email list --from claro.com.br  # only from that sender
+poetry run python -m umail email list --sort-by from --order asc   # A-Z by sender
+poetry run python -m umail email list --sort-by subject --limit 10
 ```
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `-f/--folder` | `INBOX` | Folder to search. Use the names shown by `folder list`. |
+| `-f/--folder` | `INBOX` | Folder to list. Use the names shown by `folder list`. |
 | `-s/--status` | `unread` | `unread`, `read` or `all`, according to the IMAP `\Seen` flag. |
-| `--from TEXT` | any sender | Only messages whose sender contains `TEXT`: a full address (`ana@claro.com.br`) or a fragment (`claro.com.br`, `@claro`, `ana`). Upper and lower case do not matter. |
-| `-n/--limit` | no limit | Show at most this many messages, the newest ones. |
+| `--sort-by` | `date` | `date` (when the message was received), `from` (the sender's address) or `subject`. Case does not matter. `--sort_by` works too. |
+| `--order` | `desc` | `desc`: newest first, Z to A. `asc`: oldest first, A to Z. |
+| `-n/--limit` | no limit | Show at most this many messages: the first ones in the sort order, so the newest by default. |
 
-The filters combine: `--status all --from claro.com.br --limit 5` lists the five
-newest messages from that sender, read or not. The `--from` text must be plain
-ASCII (an address or part of one); quotes and other special characters are
-treated as ordinary text.
+The options combine: `--status all --limit 5` lists the five newest messages,
+read or not, and `--order asc --limit 5` the five oldest. The limit is applied
+after sorting, as on a page of a web list. Messages with the same sender or
+subject (upper and lower case count as the same) are ordered by date, then UID,
+in the direction you chose. `email list` only filters by folder, status and
+count; a command to search by sender, subject and the like is planned.
 
 There is no date filter. Without `--limit` the command lists every message with
 the chosen status, so `--status all` on a large folder can take a while. With
-`--limit` it first fetches only the received dates of the matching messages and
-then the headers of the newest N, so it stays fast on large folders.
+`--limit` and the default `--sort-by date` it first fetches only the received
+dates of the matching messages and then the headers of the first N, so it stays
+fast on large folders. Sorting by `from` or `subject` needs the headers of every
+matching message, so combine them with `--limit` on a large folder knowing that
+the whole folder is read first.
 
-The first line says what is being listed, filters included (the folder, the
-status and the sender text are shown in purple), then comes a table, newest
+The first line says what is being listed, filters included (the folder and the
+status are shown in purple), then comes a table, newest
 message first:
 
 ```
-Listing emails on INBOX with status unread from claro.com.br...
+Listing emails on INBOX with status unread...
 
 UID   Message
 ───────────────────────────────────────────────────────

@@ -1,11 +1,11 @@
-"""Message actions: search, delete (to Trash or for good), move."""
+"""Message actions: list, delete (to Trash or for good), move."""
 
 from collections.abc import Sequence
 from typing import final
 
-from umail.errors import InvalidInput, Refused
+from umail.errors import Refused
 from umail.imap import client, messages
-from umail.imap.messages import Message, Status
+from umail.imap.messages import Message, SortField, SortOrder, Status
 from umail.models import (
     MessageDeletionPlan,
     MessageSummary,
@@ -15,7 +15,7 @@ from umail.models import (
 from umail.services.connection import Connections
 from umail.services.translate import translated
 
-__all__ = ["MessageService", "Status"]
+__all__ = ["MessageService", "SortField", "SortOrder", "Status"]
 
 
 def _summary(message: Message) -> MessageSummary:
@@ -38,29 +38,20 @@ class MessageService:
     def __init__(self, connections: Connections) -> None:
         self._connections = connections
 
-    def search(
+    def list(
         self,
         folder: str,
         status: Status,
         limit: int | None,
-        sender: str | None = None,
+        sort_by: SortField = SortField.DATE,
+        order: SortOrder = SortOrder.DESC,
     ) -> tuple[MessageSummary, ...]:
-        """Messages of ``folder``, newest first.
-
-        ``sender`` keeps the messages whose ``From`` contains that text (a full
-        address or a fragment, ignoring case).
-        """
-        if sender is not None:
-            sender = " ".join(sender.split())
-            if not sender:
-                raise InvalidInput("The sender filter cannot be empty")
-            if not sender.isascii() or not sender.isprintable():
-                raise InvalidInput(
-                    "The sender filter must be an address or part of one, "
-                    + "in plain ASCII characters"
-                )
+        """Messages of ``folder`` with the given status, sorted (newest first by
+        default); ``limit`` keeps the first that many of the sorted messages."""
         with translated(), self._connections.open() as conn:
-            found = messages.search_messages(conn, folder, status, limit, sender)
+            found = messages.search_messages(
+                conn, folder, status, limit, sort_by=sort_by, order=order
+            )
         return tuple(_summary(m) for m in found)
 
     def plan_deletion(

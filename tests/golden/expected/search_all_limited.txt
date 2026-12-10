@@ -16,4 +16,4 @@ UID   Message
 --- stderr ---
 
 --- lower layers ---
-search INBOX all limit=2
+search INBOX all limit=2 sort=date desc

@@ -1,5 +1,6 @@
-"""search, delete and move only validate, orchestrate and show."""
+"""list, delete and move only validate, orchestrate and show."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -15,7 +16,7 @@ from umail.errors import NotFound, Refused
 from umail.models import MessageDeletionPlan, MessageSummary, MoveResult
 from umail.services import container
 from umail.services.container import Services
-from umail.services.messages import Status
+from umail.services.messages import SortField, SortOrder, Status
 
 runner = CliRunner()
 ONE = MessageSummary(7, datetime(2026, 12, 10, 9, 30), "Hi", "a@x.com", True)
@@ -27,19 +28,21 @@ class FakeMessages:
     calls: list[str] = field(default_factory=lambda: [])
     error: Exception | None = None
 
-    def search(
+    def list(
         self,
         folder: str,
         status: Status,
         limit: int | None,
-        sender: str | None = None,
+        sort_by: SortField,
+        order: SortOrder,
     ) -> tuple[MessageSummary, ...]:
-        origin = "" if sender is None else f" from {sender}"
-        self.calls.append(f"search {folder} {status.value} {limit}{origin}")
+        self.calls.append(
+            f"list {folder} {status.value} {limit} {sort_by.value} {order.value}"
+        )
         return (ONE,)
 
     def plan_deletion(
-        self, folder: str, uids: list[int], *, hard: bool
+        self, folder: str, uids: Sequence[int], *, hard: bool
     ) -> MessageDeletionPlan:
         self.calls.append(f"plan {folder} {uids} hard={hard}")
         if self.error:
@@ -49,7 +52,7 @@ class FakeMessages:
     def delete(self, plan: MessageDeletionPlan) -> None:
         self.calls.append(f"delete {plan.destination}")
 
-    def move(self, folder: str, uids: list[int], destination: str) -> MoveResult:
+    def move(self, folder: str, uids: Sequence[int], destination: str) -> MoveResult:
         self.calls.append(f"move {folder} {uids} {destination}")
         if self.error:
             raise self.error
@@ -74,13 +77,44 @@ def invoke(tmp_path: Path, *args: str, stdin: str = "") -> tuple[int, str, str]:
     return result.exit_code, result.stdout, result.stderr
 
 
-def test_search_passes_the_options(tmp_path: Path, fake: FakeMessages) -> None:
+def test_list_passes_the_options(tmp_path: Path, fake: FakeMessages) -> None:
     code, stdout, _ = invoke(tmp_path, "list", "-f", "Work", "-s", "all", "-n", "3")
 
     assert code == 0
     assert stdout.startswith("Listing emails on Work with status all...\n")
     assert "Dec, 10th of 2026 - 09:30am" in stdout
-    assert fake.calls == ["search Work all 3"]
+    assert fake.calls == ["list Work all 3 date desc"]
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        ((), "date desc"),
+        (("--sort-by", "from"), "from desc"),
+        (("--sort_by", "subject"), "subject desc"),
+        (("--sort-by=SUBJECT",), "subject desc"),
+        (("--order", "asc"), "date asc"),
+        (("--order=ASC", "--sort_by=from"), "from asc"),
+    ],
+)
+def test_list_sort_options(
+    tmp_path: Path, fake: FakeMessages, args: tuple[str, ...], expected: str
+) -> None:
+    code, _, _ = invoke(tmp_path, "list", *args)
+
+    assert code == 0
+    assert fake.calls == [f"list INBOX unread None {expected}"]
+
+
+@pytest.mark.parametrize("args", [("--sort-by", "size"), ("--order", "up")])
+def test_list_refuses_unknown_sort_values(
+    tmp_path: Path, fake: FakeMessages, args: tuple[str, ...]
+) -> None:
+    code, _, stderr = invoke(tmp_path, "list", *args)
+
+    assert code == 2
+    assert fake.calls == []
+    assert args[1] in stderr
 
 
 def test_delete_declined_changes_nothing(tmp_path: Path, fake: FakeMessages) -> None:
@@ -133,21 +167,16 @@ def test_move_error(tmp_path: Path, fake: FakeMessages) -> None:
     assert (code, stderr) == (1, "Error: Folder Nope does not exist\n")
 
 
-def test_search_from_filters_and_is_announced(
-    tmp_path: Path, fake: FakeMessages
-) -> None:
-    code, stdout, _ = invoke(tmp_path, "list", "--from", " Claro.com.br ")
+def test_from_is_not_an_option_of_list(tmp_path: Path, fake: FakeMessages) -> None:
+    code, _, _ = invoke(tmp_path, "list", "--from", "claro.com.br")
 
-    assert code == 0
-    assert stdout.startswith(
-        "Listing emails on INBOX with status unread from Claro.com.br...\n\n"
-    )
-    assert fake.calls == ["search INBOX unread None from  Claro.com.br "]
+    assert code == 2
+    assert fake.calls == []
 
 
-def test_search_without_from_has_no_filter(tmp_path: Path, fake: FakeMessages) -> None:
+def test_list_announces_folder_and_status(tmp_path: Path, fake: FakeMessages) -> None:
     code, stdout, _ = invoke(tmp_path, "list")
 
     assert code == 0
     assert " from " not in stdout.splitlines()[0]
-    assert fake.calls == ["search INBOX unread None"]
+    assert fake.calls == ["list INBOX unread None date desc"]

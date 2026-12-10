@@ -171,7 +171,7 @@ def test_header_is_cyan() -> None:
     assert str(view.render_messages(()).header_style) == "bold cyan"
 
 
-def test_listing_announcement_names_the_sender_filter(
+def test_listing_announcement_colours_folder_and_status(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     buffer = StringIO()
@@ -180,11 +180,11 @@ def test_listing_announcement_names_the_sender_filter(
     )
     monkeypatch.setattr(view, "out", console)
 
-    view.show_listing("INBOX", "unread", "claro.com.br")
+    view.show_listing("INBOX", "unread")
 
     assert buffer.getvalue() == (
         "Listing emails on \x1b[35mINBOX\x1b[0m with status \x1b[35munread\x1b[0m"
-        + " from \x1b[35mclaro.com.br\x1b[0m...\n\n"
+        + "...\n\n"
     )
 
 

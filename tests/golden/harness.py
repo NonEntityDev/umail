@@ -25,7 +25,7 @@ from umail.cli import app
 from umail.config import ServerConfig
 from umail.imap import client, messages
 from umail.imap.client import Folder, FolderRename, FolderToDelete, ImapError
-from umail.imap.messages import Message, Status
+from umail.imap.messages import Message, SortField, SortOrder, Status
 from umail.infra import editor
 from umail.smtp import client as smtp_client
 
@@ -154,9 +154,14 @@ def install(monkeypatch: pytest.MonkeyPatch, world: World) -> None:
         status: Status,
         limit: int | None,
         sender: str | None = None,
+        sort_by: SortField = SortField.DATE,
+        order: SortOrder = SortOrder.DESC,
     ) -> list[Message]:
         origin = "" if sender is None else f" from={sender}"
-        world.log.append(f"search {folder} {status.value} limit={limit}{origin}")
+        world.log.append(
+            f"search {folder} {status.value} limit={limit} "
+            + f"sort={sort_by.value} {order.value}{origin}"
+        )
         return list(world.found)[:limit]
 
     def get_messages(

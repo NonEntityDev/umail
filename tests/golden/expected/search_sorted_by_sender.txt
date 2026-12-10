@@ -1,6 +1,6 @@
 exit: 0
 --- stdout ---
-Listing emails on INBOX with status unread from Claro.com.br...
+Listing emails on INBOX with status unread...
 
 UID   Message                                          
 ───────────────────────────────────────────────────────
@@ -20,4 +20,4 @@ UID   Message
 --- stderr ---
 
 --- lower layers ---
-search INBOX unread limit=None from=Claro.com.br
+search INBOX unread limit=None sort=from desc

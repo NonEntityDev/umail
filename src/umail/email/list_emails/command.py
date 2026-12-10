@@ -6,7 +6,7 @@ import typer
 
 from umail.boundary import handled
 from umail.context import AppContext
-from umail.services.messages import Status
+from umail.services.messages import SortField, SortOrder, Status
 from umail.views import messages as view
 
 
@@ -14,41 +14,47 @@ from umail.views import messages as view
 def list_emails(
     ctx: typer.Context,
     folder: Annotated[
-        str, typer.Option("--folder", "-f", help="Folder to search.")
+        str, typer.Option("--folder", "-f", help="Folder to list.")
     ] = "INBOX",
     status: Annotated[
         Status,
         typer.Option("--status", "-s", help="Which messages to list."),
     ] = Status.UNREAD,
-    sender: Annotated[
-        str | None,
+    sort_by: Annotated[
+        SortField,
         typer.Option(
-            "--from",
-            metavar="TEXT",
-            help="Only messages from this address or part of it, e.g. claro.com.br "
-            + "(ignores case).",
-            show_default="any sender",
+            "--sort-by",
+            "--sort_by",
+            case_sensitive=False,
+            help="Field to sort by.",
         ),
-    ] = None,
+    ] = SortField.DATE,
+    order: Annotated[
+        SortOrder,
+        typer.Option(
+            "--order",
+            case_sensitive=False,
+            help="asc: oldest, A-Z first. desc: newest, Z-A first.",
+        ),
+    ] = SortOrder.DESC,
     limit: Annotated[
         int | None,
         typer.Option(
             "--limit",
             "-n",
             min=1,
-            help="Show at most this many messages (the newest ones).",
+            help="Show at most this many messages (the first ones in the sort order).",
             show_default="no limit",
         ),
     ] = None,
 ) -> None:
-    """List the messages of a folder, newest first.
+    """List the messages of a folder, newest first unless sorted otherwise.
 
     Unread messages are shown in green and read messages in gray.
     """
     services = cast(AppContext, ctx.obj).services()
-    shown_sender = " ".join(sender.split()) if sender is not None else None
-    view.show_listing(folder, status.value, shown_sender)
-    view.show_messages(services.messages.search(folder, status, limit, sender))
+    view.show_listing(folder, status.value)
+    view.show_messages(services.messages.list(folder, status, limit, sort_by, order))
 
 
 def register(app: typer.Typer) -> None:

@@ -4,7 +4,7 @@ import imaplib
 import logging
 import re
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from email import policy
@@ -54,6 +54,19 @@ class Status(StrEnum):
     ALL = "all"
 
 
+class SortField(StrEnum):
+    """What the messages are ordered by."""
+
+    DATE = "date"
+    FROM = "from"
+    SUBJECT = "subject"
+
+
+class SortOrder(StrEnum):
+    ASC = "asc"
+    DESC = "desc"
+
+
 _STATUS_CRITERIA = {
     Status.READ: "SEEN",
     Status.UNREAD: "UNSEEN",
@@ -90,15 +103,23 @@ def search_messages(
     status: Status = Status.UNREAD,
     limit: int | None = None,
     sender: str | None = None,
+    sort_by: SortField = SortField.DATE,
+    order: SortOrder = SortOrder.DESC,
 ) -> list[Message]:
-    """Return the messages of ``folder`` with the given status, newest first.
+    """Return the messages of ``folder`` with the given status, sorted.
+
+    By default the newest come first. ``sort_by`` picks the field (the received
+    date, the sender's address or the subject; text ignores case) and ``order``
+    the direction. Messages with an equal value are ordered by date, then UID,
+    in the same direction.
 
     With ``sender`` only messages whose ``From`` header contains that text are
     returned (the server matches substrings, ignoring case).
 
-    With ``limit`` only that many (the newest) are returned. To avoid
-    downloading the headers of the whole folder, the received dates of all
-    matches are fetched first and the headers only of the newest ones.
+    With ``limit`` only the first that many of the sorted messages are returned.
+    When sorting by date, the received dates of all matches are fetched first
+    and the headers only of the ones that stay, so a large folder stays fast.
+    Sorting by sender or subject needs the headers of every match.
 
     The folder is opened read-only, so nothing is marked as read.
     """
@@ -108,14 +129,31 @@ def search_messages(
         criteria += ["FROM", _quote_search_text(sender)]
     uids = _search_uids(conn, *criteria)
     logger.debug("Found %d %s messages in %r", len(uids), status, folder)
-    if limit is not None and len(uids) > limit:
-        uids = _newest_uids(conn, uids, limit)
+    descending = order is SortOrder.DESC
+    if limit is not None and len(uids) > limit and sort_by is SortField.DATE:
+        uids = _edge_uids(conn, uids, limit, newest=descending)
     found = _fetch_messages(conn, uids)
-    return sorted(found, key=lambda m: (m.received, m.uid), reverse=True)[:limit]
+    return sorted(found, key=_sort_key(sort_by), reverse=descending)[:limit]
 
 
-def _newest_uids(conn: imaplib.IMAP4, uids: list[int], limit: int) -> list[int]:
-    """Pick the ``limit`` most recently received UIDs, fetching only dates."""
+def _sort_key(sort_by: SortField) -> Callable[[Message], tuple[object, ...]]:
+    def key(message: Message) -> tuple[object, ...]:
+        tail = (message.received, message.uid)
+        match sort_by:
+            case SortField.DATE:
+                return tail
+            case SortField.FROM:
+                return (message.sender.casefold(), *tail)
+            case SortField.SUBJECT:
+                return (message.subject.casefold(), *tail)
+
+    return key
+
+
+def _edge_uids(
+    conn: imaplib.IMAP4, uids: list[int], limit: int, *, newest: bool
+) -> list[int]:
+    """Pick the ``limit`` newest (or oldest) UIDs, fetching only dates."""
     stamped: list[tuple[float, int]] = []
     for chunk in _chunks(uids):
         typ, data = conn.uid("FETCH", _uid_set(chunk), "(UID INTERNALDATE)")
@@ -131,8 +169,13 @@ def _newest_uids(conn: imaplib.IMAP4, uids: list[int], limit: int) -> list[int]:
             stamp = imaplib.Internaldate2tuple(line)
             if uid is not None and stamp is not None:
                 stamped.append((time.mktime(stamp), int(uid[1])))
-    stamped.sort(reverse=True)
-    logger.debug("Keeping the newest %d of %d messages", limit, len(stamped))
+    stamped.sort(reverse=newest)
+    logger.debug(
+        "Keeping the %s %d of %d messages",
+        "newest" if newest else "oldest",
+        limit,
+        len(stamped),
+    )
     return [uid for _, uid in stamped[:limit]]
 
 

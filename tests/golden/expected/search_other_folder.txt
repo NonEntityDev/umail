@@ -20,4 +20,4 @@ UID   Message
 --- stderr ---
 
 --- lower layers ---
-search Work unread limit=None
+search Work unread limit=None sort=date desc

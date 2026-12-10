@@ -9,6 +9,8 @@ from umail.imap.client import ImapError
 from umail.imap.messages import (
     FETCH_CHUNK_SIZE,
     Message,
+    SortField,
+    SortOrder,
     Status,
     delete_messages,
     fetch_raw_message,
@@ -635,3 +637,127 @@ def test_sender_text_cannot_break_out_of_its_quotes() -> None:
 def test_sender_must_be_plain_printable_ascii(text: str) -> None:
     with pytest.raises(ImapError, match="plain printable ASCII"):
         search_messages(conn_of(FakeConn([])), "INBOX", sender=text)
+
+
+def sortable(fake: FakeConn) -> None:
+    """Four messages whose date, sender and subject all order differently."""
+    fake.found = [1, 2, 3, 4]
+    rows = {
+        1: ("05-Dec-2026 10:00:00 +0000", "banana", "carol@x.com"),
+        2: ("08-Dec-2026 10:00:00 +0000", "Cherry", "alice@x.com"),
+        3: ("02-Dec-2026 10:00:00 +0000", "apple", "Dave@x.com"),
+        4: ("07-Dec-2026 10:00:00 +0000", "Date", "bob@x.com"),
+    }
+    fake.entries = {
+        uid: entry(uid, stamp, f"Subject: {subject}\r\nFrom: {sender}\r\n\r\n")
+        for uid, (stamp, subject, sender) in rows.items()
+    }
+
+
+@pytest.mark.usefixtures("utc")
+@pytest.mark.parametrize(
+    ("sort_by", "order", "expected"),
+    [
+        (SortField.DATE, SortOrder.DESC, [2, 4, 1, 3]),
+        (SortField.DATE, SortOrder.ASC, [3, 1, 4, 2]),
+        # case does not matter: Cherry sorts between banana and Date
+        (SortField.SUBJECT, SortOrder.ASC, [3, 1, 2, 4]),
+        (SortField.SUBJECT, SortOrder.DESC, [4, 2, 1, 3]),
+        (SortField.FROM, SortOrder.ASC, [2, 4, 1, 3]),
+        (SortField.FROM, SortOrder.DESC, [3, 1, 4, 2]),
+    ],
+)
+def test_sorting_by_field_and_order(
+    sort_by: SortField, order: SortOrder, expected: list[int]
+) -> None:
+    fake = FakeConn([])
+    sortable(fake)
+
+    result = search_messages(conn_of(fake), "INBOX", sort_by=sort_by, order=order)
+
+    assert [m.uid for m in result] == expected
+
+
+@pytest.mark.usefixtures("utc")
+def test_sorting_defaults_to_newest_first() -> None:
+    fake = FakeConn([])
+    sortable(fake)
+
+    result = search_messages(conn_of(fake), "INBOX")
+
+    assert [m.uid for m in result] == [2, 4, 1, 3]
+
+
+@pytest.mark.usefixtures("utc")
+def test_equal_values_are_ordered_by_date_then_uid_in_the_chosen_direction() -> None:
+    fake = FakeConn([1, 2, 3])
+    fake.entries = {
+        1: entry(
+            1, "05-Dec-2026 10:00:00 +0000", "Subject: Same\r\nFrom: a@x.com\r\n\r\n"
+        ),
+        2: entry(
+            2, "06-Dec-2026 10:00:00 +0000", "Subject: same\r\nFrom: a@x.com\r\n\r\n"
+        ),
+        3: entry(
+            3, "06-Dec-2026 10:00:00 +0000", "Subject: SAME\r\nFrom: a@x.com\r\n\r\n"
+        ),
+    }
+
+    asc = search_messages(
+        conn_of(fake), "INBOX", sort_by=SortField.SUBJECT, order=SortOrder.ASC
+    )
+    desc = search_messages(
+        conn_of(fake), "INBOX", sort_by=SortField.SUBJECT, order=SortOrder.DESC
+    )
+
+    assert [m.uid for m in asc] == [1, 2, 3]
+    assert [m.uid for m in desc] == [3, 2, 1]
+
+
+@pytest.mark.usefixtures("utc")
+def test_limit_with_oldest_first_keeps_the_oldest_and_fetches_only_their_headers() -> (
+    None
+):
+    fake = FakeConn([])
+    make_dated(
+        fake,
+        {
+            1: "05-Dec-2026 10:00:00 +0000",
+            2: "09-Dec-2026 10:00:00 +0000",
+            3: "07-Dec-2026 10:00:00 +0000",
+            4: "02-Dec-2026 10:00:00 +0000",
+            5: "08-Dec-2026 10:00:00 +0000",
+        },
+    )
+
+    result = search_messages(conn_of(fake), "INBOX", limit=2, order=SortOrder.ASC)
+
+    assert [m.uid for m in result] == [4, 1]
+    fetches = [c for c in fake.calls if c[0] == "FETCH"]
+    assert fetches[0][2] == "(UID INTERNALDATE)"
+    assert sorted(map(int, str(fetches[1][1]).split(","))) == [1, 4]
+
+
+@pytest.mark.usefixtures("utc")
+@pytest.mark.parametrize(
+    ("sort_by", "order", "expected"),
+    [
+        (SortField.SUBJECT, SortOrder.ASC, [3, 1]),
+        (SortField.FROM, SortOrder.DESC, [3, 1]),
+        (SortField.FROM, SortOrder.ASC, [2, 4]),
+    ],
+)
+def test_limit_applies_after_sorting_by_text_fields(
+    sort_by: SortField, order: SortOrder, expected: list[int]
+) -> None:
+    fake = FakeConn([])
+    sortable(fake)
+
+    result = search_messages(
+        conn_of(fake), "INBOX", limit=2, sort_by=sort_by, order=order
+    )
+
+    assert [m.uid for m in result] == expected
+    fetches = [c for c in fake.calls if c[0] == "FETCH"]
+    # the headers of every match are needed to know which come first
+    assert all(c[2] != "(UID INTERNALDATE)" for c in fetches)

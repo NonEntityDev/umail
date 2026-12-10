@@ -1,0 +1,14 @@
+exit: 0
+--- stdout ---
+Listing emails on INBOX with status unread...
+
+UID   Message                    
+─────────────────────────────────
+103   Dec, 10th of 2026 - 09:30am
+      Newest                     
+      a@x.com                    
+
+--- stderr ---
+
+--- lower layers ---
+search INBOX unread limit=1 sort=date asc

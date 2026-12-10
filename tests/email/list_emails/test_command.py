@@ -11,7 +11,7 @@ from umail.cli import app
 from umail.config import ServerConfig
 from umail.imap import client, messages
 from umail.imap.client import ImapError
-from umail.imap.messages import Message, Status
+from umail.imap.messages import Message, SortField, SortOrder, Status
 
 runner = CliRunner()
 
@@ -29,7 +29,7 @@ class FakeConn:
 class Recorder:
     def __init__(self) -> None:
         self.args: list[tuple[str, Status, int | None]] = []
-        self.senders: list[str | None] = []
+        self.sorts: list[tuple[SortField, SortOrder]] = []
         self.conn = FakeConn()
 
 
@@ -45,10 +45,12 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
         folder: str,
         status: Status = Status.UNREAD,
         limit: int | None = None,
-        sender: str | None = None,
+        _sender: str | None = None,
+        sort_by: SortField = SortField.DATE,
+        order: SortOrder = SortOrder.DESC,
     ) -> list[Message]:
-        rec.senders.append(sender)
         rec.args.append((folder, status, limit))
+        rec.sorts.append((sort_by, order))
         return [
             Message(
                 12,
@@ -108,6 +110,23 @@ def test_limit_is_passed_through(
     assert recorder.args == [("INBOX", Status.UNREAD, 5)]
 
 
+def test_sorting_defaults_to_newest_first(tmp_path: Path, recorder: Recorder) -> None:
+    code, _ = run(tmp_path)
+
+    assert code == 0
+    assert recorder.sorts == [(SortField.DATE, SortOrder.DESC)]
+
+
+def test_sorting_options_reach_the_imap_layer(
+    tmp_path: Path, recorder: Recorder
+) -> None:
+    code, _ = run(tmp_path, "--sort-by", "from", "--order", "asc", "-n", "2")
+
+    assert code == 0
+    assert recorder.sorts == [(SortField.FROM, SortOrder.ASC)]
+    assert recorder.args == [("INBOX", Status.UNREAD, 2)]
+
+
 @pytest.mark.parametrize("value", ["0", "-1", "many"])
 def test_limit_must_be_a_positive_integer(
     tmp_path: Path, recorder: Recorder, value: str
@@ -142,7 +161,10 @@ def test_no_messages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         _status: Status = Status.UNREAD,
         _limit: int | None = None,
         _sender: str | None = None,
+        sort_by: SortField = SortField.DATE,
+        order: SortOrder = SortOrder.DESC,
     ) -> list[Message]:
+        del sort_by, order
         return []
 
     monkeypatch.setattr(client, "connect", fake_connect)
@@ -166,7 +188,10 @@ def test_imap_error_is_a_clean_error(
         _status: Status = Status.UNREAD,
         _limit: int | None = None,
         _sender: str | None = None,
+        sort_by: SortField = SortField.DATE,
+        order: SortOrder = SortOrder.DESC,
     ) -> list[Message]:
+        del sort_by, order
         raise ImapError(f"Cannot open folder {folder!r}: nope")
 
     monkeypatch.setattr(client, "connect", fake_connect)
