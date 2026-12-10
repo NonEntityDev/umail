@@ -338,9 +338,11 @@ closes. To keep it, save it somewhere else from the editor, for example in Vim
 `:w ~/notes/inbox/` followed by the file name, or `:saveas path`. Details:
 
 - The temporary directory is created with mode `0700` and the file is `0400`. It is
-  deleted when the editor closes, also after an error or Ctrl-C. If the process
-  is killed outright (for example by closing the terminal window while the editor
-  is open) the directory `/tmp/umail-*` stays behind and can be deleted by hand.
+  deleted when the editor closes, after an error, on Ctrl-C, and when `umail`
+  receives `SIGHUP` (the terminal was closed) or `SIGTERM`: the editor is stopped
+  too and `umail` exits with status 128 plus the signal number. Only `SIGKILL`
+  (`kill -9`) cannot be caught and leaves a `/tmp/umail-*` directory behind, which
+  can be deleted by hand.
 - The message is downloaded with `BODY.PEEK[]`, so reading it never marks it as
   read by itself.
 - The connection to the server is closed while the editor is open and opened

@@ -1,5 +1,10 @@
+import os
+import signal
+import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -120,3 +125,103 @@ def test_no_shell_is_involved(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     open_in_editor(b"x", "1.eml")  # `true` ignores its arguments
 
     assert not marker.exists()
+
+
+def _wait_for(path: Path, timeout: float = 15.0) -> str:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if path.exists() and path.read_text(encoding="utf-8").endswith("\n"):
+            return path.read_text(encoding="utf-8")
+        time.sleep(0.02)
+    raise AssertionError(f"{path} was not written in time")
+
+
+def _process_exists(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+@pytest.mark.parametrize("name", ["SIGHUP", "SIGTERM"])
+def test_termination_signals_remove_the_file_and_stop_the_editor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    number = signal.Signals[name]
+    marker = tmp_path / "marker.txt"
+    # An "editor" that reports where its file is, then keeps running.
+    monkeypatch.setenv(
+        "EDITOR",
+        fake_editor(
+            tmp_path,
+            "import os, sys, time\n"
+            + f"report = open({str(marker)!r}, 'w')\n"
+            + "report.write(sys.argv[1] + '|' + str(os.getpid()) + '\\n')\n"
+            + "report.close()\n"
+            + "time.sleep(60)\n",
+        ),
+    )
+    runner = tmp_path / "runner.py"
+    runner.write_text(
+        "from umail.infra.editor import open_in_editor\n"
+        + "open_in_editor(b'secret mail', '1.eml')\n",
+        encoding="utf-8",
+    )
+
+    process = subprocess.Popen([sys.executable, str(runner)])  # noqa: S603
+    try:
+        path_text, editor_pid = _wait_for(marker).strip().split("|")
+        path = Path(path_text)
+        assert path.read_bytes() == b"secret mail"
+
+        process.send_signal(number)
+        assert process.wait(timeout=15) == 128 + number
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+
+    assert not path.exists()
+    assert not path.parent.exists()
+    assert not _process_exists(int(editor_pid))
+
+
+def test_signal_handlers_are_restored_afterwards(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("EDITOR", "true")
+    before = {s: signal.getsignal(s) for s in (signal.SIGHUP, signal.SIGTERM)}
+
+    open_in_editor(b"x", "1.eml")
+
+    assert {s: signal.getsignal(s) for s in before} == before
+
+
+def test_signal_handlers_are_restored_after_a_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("EDITOR", "false")
+    before = signal.getsignal(signal.SIGTERM)
+
+    with pytest.raises(EditorError):
+        open_in_editor(b"x", "1.eml")
+
+    assert signal.getsignal(signal.SIGTERM) == before
+
+
+def test_works_outside_the_main_thread(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("EDITOR", "true")
+    errors: list[BaseException] = []
+
+    def target() -> None:
+        try:
+            open_in_editor(b"x", "1.eml")
+        except BaseException as e:  # noqa: BLE001
+            errors.append(e)
+
+    thread = threading.Thread(target=target)
+    thread.start()
+    thread.join(timeout=15)
+
+    assert errors == []

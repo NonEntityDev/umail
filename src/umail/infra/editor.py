@@ -4,9 +4,12 @@ import logging
 import os
 import shlex
 import shutil
+import signal
 import subprocess  # nosec B404
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
+from types import FrameType
 
 logger = logging.getLogger(__name__)
 
@@ -34,15 +37,50 @@ def editor_command() -> list[str]:
     return ["vi"]
 
 
+type _Handler = Callable[[int, FrameType | None], object] | int | signal.Handlers | None
+
+_TERMINATING_SIGNALS = ("SIGHUP", "SIGTERM")
+
+
+def _exit_on_signal(signum: int, _frame: FrameType | None) -> None:
+    """Turn a termination signal into a normal exit, so ``finally`` blocks run."""
+    raise SystemExit(128 + signum)
+
+
+def _catch_termination() -> dict[int, _Handler]:
+    """Install handlers for SIGHUP and SIGTERM; return the previous ones."""
+    previous: dict[int, _Handler] = {}
+    for name in _TERMINATING_SIGNALS:
+        number = signal.Signals.__members__.get(name)  # no SIGHUP on Windows
+        if number is None:
+            continue
+        try:
+            previous[number] = signal.signal(number, _exit_on_signal)
+        except ValueError:  # not the main thread: signals cannot be handled here
+            break
+    return previous
+
+
+def _restore(previous: dict[int, _Handler]) -> None:
+    for number, handler in previous.items():
+        _ = signal.signal(number, handler if handler is not None else signal.SIG_DFL)
+
+
 def open_in_editor(data: bytes, filename: str) -> None:
     """Write ``data`` to a private temporary file and open it in the editor.
 
     Waits until the editor exits. The file is created in a new directory only
-    the current user can access, is read-only, and is always removed again.
+    the current user can access, is read-only, and is removed again when the
+    editor closes, after an error, on Ctrl-C and when the process receives
+    SIGHUP (terminal closed) or SIGTERM, in which case the editor is stopped
+    too and the process exits with status 128 + the signal number. Only
+    SIGKILL, which cannot be caught, leaves the file behind.
     """
     argv = editor_command()
-    directory = Path(tempfile.mkdtemp(prefix="umail-"))  # mode 0700
+    previous_handlers = _catch_termination()
+    directory: Path | None = None
     try:
+        directory = Path(tempfile.mkdtemp(prefix="umail-"))  # mode 0700
         path = directory / Path(filename).name
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o400)
         with os.fdopen(fd, "wb") as f:
@@ -60,4 +98,6 @@ def open_in_editor(data: bytes, filename: str) -> None:
         if result.returncode != 0:
             raise EditorError(f"{argv[0]} exited with status {result.returncode}")
     finally:
-        shutil.rmtree(directory, ignore_errors=True)
+        if directory is not None:
+            shutil.rmtree(directory, ignore_errors=True)
+        _restore(previous_handlers)
