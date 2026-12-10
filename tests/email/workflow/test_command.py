@@ -1,3 +1,4 @@
+import imaplib
 from pathlib import Path
 
 import pytest
@@ -470,3 +471,66 @@ def test_replying_to_an_unreadable_sender_returns_to_the_menu(
     assert output.startswith("exit: 0")
     assert "Error: Invalid address: nobody" in said(output)
     assert said(output).count(MENU) == 2
+
+
+def test_replying_to_a_sender_the_parser_refuses_works(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+    state.raw = raw_message("=?utf-8?q?Eve=0Ax?= <e@x.y>")
+    state.edits = [write_reply]
+
+    output = run(monkeypatch, tmp_path, state, "r\ny\nq\n")
+
+    assert output.startswith("exit: 0")
+    assert "e@x.y" in sent(state)
+
+
+@pytest.mark.parametrize(
+    "error", [imaplib.IMAP4.abort("socket error"), TimeoutError("timed out")]
+)
+def test_a_dropped_connection_returns_to_the_menu_and_unmarks(
+    error: Exception, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+    state.move_error = error
+
+    output = run(monkeypatch, tmp_path, state, "d\nq\n")
+
+    assert output.startswith("exit: 0")
+    assert f"Error: Connection to the mail server failed: {error}" in said(output)
+    assert said(output).count(MENU) == 2
+    assert log(state, *READ_STATE) == [
+        "mark_seen INBOX 103",
+        "mark_unseen INBOX 103",
+    ]
+
+
+def test_ctrl_c_during_a_move_unmarks_before_leaving(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+    state.move_error = KeyboardInterrupt()
+
+    output = run(monkeypatch, tmp_path, state, "d\n")
+
+    assert not output.startswith("exit: 0")
+    assert log(state, *READ_STATE) == [
+        "mark_seen INBOX 103",
+        "mark_unseen INBOX 103",
+    ]
+
+
+def test_no_answer_to_the_send_question_keeps_the_text_and_the_menu(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+    state.edits = [add_recipient]
+
+    output = run(monkeypatch, tmp_path, state, "f\n")
+
+    assert output.startswith("exit: 0")
+    assert "Not sent. Your message was saved to" in said(output)
+    assert "--- saved draft ---" in output
+    assert "ana@x.com" in output.split("--- saved draft ---")[1]
+    assert log(state, "mark_seen", "--- sent") == []

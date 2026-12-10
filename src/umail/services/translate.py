@@ -1,6 +1,7 @@
 """Translation of lower-layer exceptions into domain errors."""
 
 import contextlib
+import imaplib
 from collections.abc import Generator
 
 from umail.compose.draft import DraftError
@@ -55,3 +56,5 @@ def translated() -> Generator[None]:
         raise
     except (ImapError, SendError, ConfigError, DraftError, QueryError) as e:
         raise translate(e) from e
+    except (imaplib.IMAP4.error, OSError) as e:  # in the middle of a command
+        raise ServerError(f"Connection to the mail server failed: {e}") from e

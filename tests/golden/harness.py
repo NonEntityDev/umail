@@ -108,7 +108,7 @@ class World:
     """Where the messages of All Mail really are (UID 10x: INBOX, UID x)."""
     mark_error: ImapError | None = None
     append_error: ImapError | None = None
-    move_error: ImapError | None = None
+    move_error: BaseException | None = None
     unmark_error: ImapError | None = None
     seen_error: ImapError | None = None
     gone: set[int] = field(default_factory=lambda: set[int]())

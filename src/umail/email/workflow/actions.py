@@ -38,7 +38,7 @@ def move_to(session: Session, uid: int, destination: str) -> bool:
     service.mark_read(session.folder, uid)
     try:
         result = service.move(session.folder, [uid], destination)
-    except MailboxError:
+    except BaseException:  # also Ctrl-C: the next run lists unread mail only
         try:
             service.mark_unread(session.folder, uid)
         except MailboxError as e:

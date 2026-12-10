@@ -12,6 +12,7 @@ from typing import cast, final, override
 
 import yaml
 
+from umail.headers import header_text, header_values
 from umail.render.addresses import format_address
 from umail.render.html_text import html_to_text, normalize_text
 
@@ -176,14 +177,12 @@ def _put(properties: dict[str, object], key: str, value: object) -> None:
 
 
 def _header(msg: EmailMessage, name: str) -> str:
-    return " ".join(str(msg.get(name, "") or "").split())
+    return header_text(msg, name)
 
 
 def _addresses(msg: EmailMessage, name: str) -> list[str]:
     result: list[str] = []
-    for display_name, address in getaddresses(
-        [str(h) for h in cast(list[object], msg.get_all(name, []))]
-    ):
+    for display_name, address in getaddresses(header_values(msg, name)):
         display_name = " ".join(display_name.split())
         if display_name and address:
             result.append(format_address(display_name, address))

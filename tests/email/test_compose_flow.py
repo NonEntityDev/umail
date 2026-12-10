@@ -301,3 +301,28 @@ def test_with_options_adds_to_the_base_and_validates() -> None:
     assert result.attach == (Path("~/f").expanduser(),)
     with pytest.raises(InvalidInput, match="Invalid address"):
         _ = with_options(base, to=["nope"], cc=None, bcc=None, subject="", attach=None)
+
+
+@pytest.mark.parametrize("stop", [EOFError, KeyboardInterrupt])
+def test_leaving_the_send_question_keeps_the_text_in_a_file(
+    stop: type[BaseException],
+    services: Services,
+    outbox: FakeOutbox,
+    edits: Edits,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    edits.steps.append(lambda _t: FILLED)
+
+    def leave(_question: str) -> bool:
+        raise stop
+
+    monkeypatch.setattr("umail.email.compose_flow.confirm", leave)
+
+    with pytest.raises(MailboxError) as info:
+        _ = compose_and_send(services, BLANK)
+
+    saved = list((tmp_path / "cache" / "umail").glob("draft-*.md"))
+    assert [path.read_text() for path in saved] == [FILLED]
+    assert str(info.value) == f"Not sent. Your message was saved to {saved[0]}"
+    assert outbox.sent == [] and outbox.drafts == []

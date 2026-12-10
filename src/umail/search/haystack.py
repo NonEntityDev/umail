@@ -2,14 +2,10 @@
 
 from email import policy
 from email.parser import BytesParser
-from typing import cast
 
+from umail.headers import header_text
 from umail.render.markdown import read_message
 from umail.search.query import Haystack
-
-
-def _line(value: object) -> str:
-    return " ".join(str(value or "").split())
 
 
 def haystack_of(raw: bytes, *, full: bool) -> Haystack:
@@ -19,10 +15,10 @@ def haystack_of(raw: bytes, *, full: bool) -> Haystack:
     headers), so the body and the attachments are empty.
     """
     msg = BytesParser(policy=policy.default).parsebytes(raw, headersonly=not full)
-    sender = _line(cast(object, msg["From"]))
-    to = _line(cast(object, msg["To"]))
-    cc = _line(cast(object, msg["Cc"]))
-    subject = _line(cast(object, msg["Subject"]))
+    sender = header_text(msg, "From")
+    to = header_text(msg, "To")
+    cc = header_text(msg, "Cc")
+    subject = header_text(msg, "Subject")
     if not full:
         return Haystack(sender, to, cc, subject, "", ())
     read = read_message(raw)

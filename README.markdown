@@ -873,7 +873,8 @@ Write the **message** here in Markdown.
   and `Saved to Drafts. Not sent.` is printed. `umail` cannot reopen a draft, so
   finish it in another mail client. If it cannot be saved there, your text is kept
   in a local file (see below) and the path is shown. To throw a message away
-  instead, close the editor without changing anything, or empty the file.
+  instead, close the editor without changing anything, or empty the file. Ctrl-C
+  at the question sends nothing and keeps your text in a local file.
 
   ```
   Using mailbox mailbox.

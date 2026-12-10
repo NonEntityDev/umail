@@ -1,19 +1,44 @@
 """Composing and sending: identity, forward/reply drafts, sending."""
 
+import contextlib
+import logging
+from collections.abc import Generator
 from typing import final
 
 from umail.compose.draft import Draft
 from umail.compose.forward import build_forward
 from umail.compose.message import build_message, envelope_recipients
 from umail.compose.reply import build_reply
-from umail.errors import ConfigurationError, NotFound, Refused, SendFailed
+from umail.errors import (
+    ConfigurationError,
+    InvalidInput,
+    MailboxError,
+    NotFound,
+    Refused,
+    SendFailed,
+)
 from umail.imap import client, messages
 from umail.models import ForwardPreparation, Identity, SendReceipt
 from umail.services.connection import Connections
 from umail.services.translate import translated
 from umail.smtp import client as smtp_client
 
+logger = logging.getLogger(__name__)
+
 PLACEHOLDER_EMAIL = "you@example.com"  # from the `config init` template
+
+
+@contextlib.contextmanager
+def _reading(uid: int) -> Generator[None]:
+    """Domain errors for anything that goes wrong turning a message into a draft."""
+    try:
+        with translated():
+            yield
+    except MailboxError:
+        raise
+    except Exception as e:  # untrusted input must never crash a command
+        logger.debug("Could not read message %d", uid, exc_info=True)
+        raise InvalidInput(f"Could not read message {uid} ({e})") from e
 
 
 @final
@@ -43,7 +68,7 @@ class OutboxService:
     ) -> ForwardPreparation:
         """A draft that forwards a message (read without marking it as read)."""
         raw = self._fetch(folder, uid)
-        with translated():
+        with _reading(uid):
             result = build_forward(
                 raw, as_attachment=as_attachment, keep_attachments=keep_attachments
             )
@@ -54,18 +79,20 @@ class OutboxService:
     ) -> Draft:
         """A draft that answers a message (read without marking it as read)."""
         raw = self._fetch(folder, uid)
-        return self._reply(raw, reply_all=reply_all, quote=quote)
+        return self._reply(uid, raw, reply_all=reply_all, quote=quote)
 
     def prepare_replies(self, folder: str, uid: int) -> tuple[Draft, Draft]:
         """The reply to the sender only and the reply to all, each quoting."""
         raw = self._fetch(folder, uid)
         return (
-            self._reply(raw, reply_all=False, quote=True),
-            self._reply(raw, reply_all=True, quote=True),
+            self._reply(uid, raw, reply_all=False, quote=True),
+            self._reply(uid, raw, reply_all=True, quote=True),
         )
 
-    def _reply(self, raw: bytes, *, reply_all: bool, quote: bool) -> Draft:
-        with translated():
+    def _reply(
+        self, uid: int, raw: bytes, *, reply_all: bool, quote: bool
+    ) -> Draft:
+        with _reading(uid):
             config = self._credentials.config()
             own = list(dict.fromkeys([config.smtp.email, config.imap.email]))
             return build_reply(raw, reply_all=reply_all, quote=quote, own=own)

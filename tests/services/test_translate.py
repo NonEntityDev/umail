@@ -1,3 +1,5 @@
+import imaplib
+
 import pytest
 
 from umail.compose.draft import DraftError
@@ -66,3 +68,18 @@ def test_mailbox_errors_pass_through_unchanged() -> None:
         raise original
 
     assert info.value is original
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        imaplib.IMAP4.abort("gone"),
+        imaplib.IMAP4.error("BAD"),
+        ConnectionResetError("x"),
+    ],
+)
+def test_connection_failures_in_the_middle_of_a_command(error: Exception) -> None:
+    with pytest.raises(ServerError) as info, translated():
+        raise error
+
+    assert str(info.value) == f"Connection to the mail server failed: {error}"

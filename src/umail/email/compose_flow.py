@@ -89,7 +89,12 @@ def compose_and_send(
 
     view.show_review_intro()
     view.show_send_summary(identity, draft, attachment_summary(draft))
-    if not confirm("Send this message?"):
+    try:
+        confirmed = confirm("Send this message?")
+    except (EOFError, KeyboardInterrupt) as e:  # no answer: keep what was written
+        stopped = MailboxError("Not sent")
+        raise MailboxError(_kept_locally(stopped, draft, text)) from e
+    if not confirmed:
         _save_draft(services, draft, text)
         return Outcome.SAVED
 

@@ -20,6 +20,7 @@ from umail.errors import (
 )
 from umail.imap import client, messages
 from umail.models import Identity, SendReceipt
+from umail.services import outbox as outbox_module
 from umail.services.connection import Connections
 from umail.services.credentials import Credentials
 from umail.services.outbox import OutboxService
@@ -254,3 +255,24 @@ def test_replying_to_an_unreadable_sender_is_invalid_input(
             _ = outbox(tmp_path).prepare_reply(
                 "INBOX", 5, reply_all=False, quote=True
             )
+
+
+@pytest.mark.parametrize("forward", [True, False])
+def test_a_message_that_cannot_be_read_is_invalid_input(
+    forward: bool, tmp_path: Path, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    del world
+
+    def broken(*_args: object, **_kwargs: object) -> None:
+        raise ValueError("odd header")
+
+    monkeypatch.setattr(outbox_module, "build_forward", broken)
+    monkeypatch.setattr(outbox_module, "build_reply", broken)
+
+    with pytest.raises(InvalidInput, match="Could not read message 5 .odd header"):
+        if forward:
+            _ = outbox(tmp_path).prepare_forward(
+                "INBOX", 5, as_attachment=False, keep_attachments=True
+            )
+        else:
+            _ = outbox(tmp_path).prepare_replies("INBOX", 5)

@@ -121,6 +121,8 @@ This applies to `email new`, `email reply`, `email forward` and the workflow.
   written is lost.
 - To discard instead: close the editor without changes, or empty the file, as
   today. In the workflow that returns to the menu.
+- Ctrl-C or end of input at the question sends nothing and saves no draft; the
+  note is kept in a local file. In the workflow that returns to the menu.
 
 A failed send keeps today's behaviour (local file and error). In the workflow it
 then returns to the menu.

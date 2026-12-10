@@ -13,6 +13,7 @@ from email.utils import parseaddr
 from enum import StrEnum
 from typing import cast
 
+from umail.headers import header_text
 from umail.imap.bodystructure import attachment_types, find_bodystructure
 from umail.imap.client import (
     Folder,
@@ -461,7 +462,7 @@ def parse_header(raw: bytes) -> tuple[str, str]:
     bare address (``jane@example.com``), or the display name if there is none.
     """
     msg = BytesParser(policy=policy.default).parsebytes(raw, headersonly=True)
-    subject = " ".join(str(msg["Subject"] or "").split())
-    name, address = parseaddr(str(msg["From"] or ""))
+    subject = header_text(msg, "Subject")
+    name, address = parseaddr(header_text(msg, "From"))
     sender = address or " ".join(name.split())
     return subject, sender
