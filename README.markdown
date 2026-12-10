@@ -12,7 +12,8 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 | Command | What it does |
 | --- | --- |
 | `umail config init [path]` | Create the settings file ([section 1](#1-create-the-settings-file)). |
-| `umail folder list` | List the IMAP folders ([section 3](#3-list-the-imap-folders)). |
+| `umail folder list` | List the IMAP folders ([section 3](#3-list-and-create-folders)). |
+| `umail folder create PATH` | Create a folder and its missing parents ([section 3](#3-list-and-create-folders)). |
 | `umail email search` | List messages, newest first, unread by default ([section 4](#4-search-emails)). |
 | `umail email delete UID...` | Move messages to Trash, or `--hard` delete them ([section 5](#5-delete-emails)). |
 | `umail email read UID` | Open a message in `$EDITOR` and mark it as read ([section 6](#6-read-an-email)). |
@@ -29,6 +30,7 @@ A typical session:
 ```sh
 umail config init                  # once, then edit ~/.umail.yaml
 umail folder list                  # which folders exist
+umail folder create Work/Clients   # make a new one
 umail email search                 # what is unread; note the UIDs
 umail email read 123               # read it (Vim: :w ~/notes/ to keep a copy)
 umail attachment list 123          # which files does it carry
@@ -164,7 +166,7 @@ Notes:
   password itself can always be re-encrypted.
 - Any command that prints the password works, for example `pass show mail/imap`.
 
-## 3. List the IMAP folders
+## 3. List and create folders
 
 ```sh
 poetry run python -m umail folder list
@@ -177,6 +179,36 @@ flags. Folder names are decoded, so `Entrada &AOc-&APU-es` shows as
 
 Errors such as a wrong host, a failed login or a failing password command are
 shown as a single `Error: ...` line with exit code 1.
+
+### Create a folder
+
+```sh
+poetry run python -m umail folder create Work                 # top level
+poetry run python -m umail folder create Work/Clients/Acme    # nested
+poetry run python -m umail folder create "Contas/Faturação"   # accents are fine
+```
+
+```
+Created folder Work/Clients
+Created folder Work/Clients/Acme
+```
+
+- **Always write `/` between levels**, whatever separator your server uses (some
+  use `.`). `umail` reads the server's real separator and converts, so you never
+  need to know it. On a `.` server a name that itself contains a dot, such as
+  `Version 1.2`, is refused instead of being split into two folders.
+- **Missing parents are created** (like `mkdir -p`); parents that already exist
+  are left alone, and one `Created folder` line is printed for each folder made.
+- If the folder **already exists**, nothing is created and the command fails with
+  `Folder Work/Clients already exists`. `INBOX` always exists, in any letter case.
+- New folders are **subscribed to**, so mail apps that only show subscribed
+  folders display them. If the server refuses the subscription, the folder is
+  still created and a warning is logged.
+- Empty levels (`Work//Acme`, a leading or trailing `/`), `.` and `..`, control
+  characters and the wildcards `*` and `%` are rejected.
+- Some servers keep user folders under a prefix such as `INBOX.`; `umail` does not
+  guess it. If the server refuses a name, its reason is shown, for example
+  `Cannot create Work: [CANNOT] Permission denied`.
 
 ## 4. Search emails
 

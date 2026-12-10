@@ -2,11 +2,13 @@
 
 import typer
 
+from umail.folder.create_folder import command as create_folder
 from umail.folder.list_folders import command as list_folders
 
 app = typer.Typer(help="Work with IMAP folders.", no_args_is_help=True)
 
 list_folders.register(app)
+create_folder.register(app)
 
 
 def register(parent: typer.Typer) -> None:

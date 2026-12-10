@@ -6,6 +6,7 @@ import logging
 import re
 import ssl
 from dataclasses import dataclass
+from typing import cast
 
 from umail.config import Security, ServerConfig
 
@@ -84,6 +85,74 @@ def list_folders(conn: imaplib.IMAP4) -> list[Folder]:
             folders.append(folder)
     logger.debug("Found %d folders", len(folders))
     return folders
+
+
+def create_folder(conn: imaplib.IMAP4, path: str) -> list[str]:
+    """Create the folder ``path`` (segments separated by ``/``) and its parents.
+
+    The path is always written with ``/``; the server's own hierarchy delimiter
+    is used on the wire. Parents that exist are left alone, new folders are
+    subscribed to, and the names of the folders that were created are returned
+    (parents first, written with ``/``). Raises :class:`ImapError` if the
+    folder already exists, the path is invalid or the server refuses.
+    """
+    segments = path.split("/")
+    if any(_invalid_segment(segment) for segment in segments):
+        raise ImapError(f"Invalid folder name: {path!r}")
+
+    folders = list_folders(conn)
+    delimiter = next((f.delimiter for f in folders if f.delimiter), "/")
+    for segment in segments:
+        if delimiter in segment:
+            raise ImapError(
+                f"Folder names cannot contain {delimiter!r} on this server: {segment!r}"
+            )
+    existing = {_canonical(f.name, delimiter) for f in folders}
+    if _canonical(delimiter.join(segments), delimiter) in existing:
+        raise ImapError(f"Folder {path} already exists")
+
+    created: list[str] = []
+    for depth in range(1, len(segments) + 1):
+        name = delimiter.join(segments[:depth])
+        shown = "/".join(segments[:depth])
+        if _canonical(name, delimiter) in existing:
+            continue
+        _create(conn, name, shown)
+        created.append(shown)
+    return created
+
+
+def _invalid_segment(segment: str) -> bool:
+    return (
+        not segment.strip()
+        or segment in (".", "..")
+        or any(ord(c) < 0x20 or ord(c) == 0x7F or c in "*%" for c in segment)
+    )
+
+
+def _canonical(name: str, delimiter: str) -> str:
+    """INBOX is case-insensitive; every other name is compared exactly."""
+    head, sep, rest = name.partition(delimiter)
+    return ("INBOX" if head.casefold() == "inbox" else head) + sep + rest
+
+
+def _create(conn: imaplib.IMAP4, name: str, shown: str) -> None:
+    mailbox = quote_mailbox(name)
+    try:
+        typ, data = conn.create(mailbox)
+    except imaplib.IMAP4.error as e:
+        raise ImapError(f"Cannot create {shown}: {e}") from e
+    if typ != "OK":
+        first = cast(object, data[0]) if data else None
+        detail = as_text(first) if first else "unknown error"
+        raise ImapError(f"Cannot create {shown}: {detail}")
+    logger.debug("Created folder %s", name)
+    try:
+        typ, data = conn.subscribe(mailbox)
+    except imaplib.IMAP4.error as e:
+        typ, data = "NO", [str(e).encode()]
+    if typ != "OK":
+        logger.warning("Could not subscribe to %s: %s", shown, as_text(data[0]))
 
 
 def parse_list_line(line: str) -> Folder | None:
