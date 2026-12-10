@@ -10,6 +10,7 @@ from umail.email.new import command as new
 from umail.email.read import command as read
 from umail.email.reply import command as reply
 from umail.email.search_emails import command as search_emails
+from umail.email.workflow import command as workflow
 
 app = typer.Typer(help="Work with email messages.", no_args_is_help=True)
 
@@ -21,6 +22,7 @@ new.register(app)
 move.register(app)
 forward.register(app)
 reply.register(app)
+workflow.register(app)
 
 
 def register(parent: typer.Typer) -> None:

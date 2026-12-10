@@ -469,3 +469,18 @@ def test_a_term_is_checked_without_connecting(
         service.check_term("   ")
 
     assert (world.log, world.logouts) == ([], 0)
+
+
+@pytest.mark.usefixtures("world")
+def test_special_folder_is_shown_with_slashes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def folders(_c: imaplib.IMAP4) -> list[client.Folder]:
+        return [client.Folder("Mail.Junk", ".", ("\\Junk",))]
+
+    monkeypatch.setattr(messages, "list_folders", folders)
+    service = MessageService(Connections(Credentials(write_config(tmp_path, VALID))))
+
+    assert service.special_folder("\\Junk", "Junk") == "Mail/Junk"
+    with pytest.raises(NotFound, match="No folder is marked as Trash"):
+        _ = service.special_folder("\\Trash", "Trash")

@@ -20,6 +20,7 @@ from umail.imap.messages import (
     get_messages,
     mark_answered,
     mark_seen,
+    mark_unseen,
     move_messages,
     parse_header,
     search_messages,
@@ -869,3 +870,22 @@ def test_append_refused_raises() -> None:
 
     with pytest.raises(ImapError, match="Drafts.*no room"):
         append_message(conn, "Drafts", b"x", "(\\Draft)")
+
+
+def test_mark_unseen_removes_the_seen_flag() -> None:
+    fake = FakeConn([])
+
+    mark_unseen(cast(imaplib.IMAP4, cast(object, fake)), "INBOX", 7)
+
+    assert fake.calls == [
+        ("select", '"INBOX"', False),
+        ("STORE", "7", "-FLAGS.SILENT", "(\\Seen)"),
+    ]
+
+
+def test_a_refused_unmark_raises() -> None:
+    fake = FakeConn([])
+    fake.store_status = "NO"
+
+    with pytest.raises(ImapError, match="Could not mark message 7 as unread"):
+        mark_unseen(cast(imaplib.IMAP4, cast(object, fake)), "INBOX", 7)

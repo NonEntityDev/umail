@@ -29,7 +29,13 @@ from tests.helpers import VALID, content, write_config
 from umail.cli import app
 from umail.config import ServerConfig
 from umail.imap import client, content_search, locate, messages
-from umail.imap.client import Folder, FolderRename, FolderToDelete, ImapError
+from umail.imap.client import (
+    Folder,
+    FolderRename,
+    FolderToDelete,
+    ImapError,
+    NotFoundError,
+)
 from umail.imap.locate import Location
 from umail.imap.messages import Message, SortField, SortOrder, Status
 from umail.infra import editor
@@ -102,6 +108,10 @@ class World:
     """Where the messages of All Mail really are (UID 10x: INBOX, UID x)."""
     mark_error: ImapError | None = None
     append_error: ImapError | None = None
+    move_error: ImapError | None = None
+    unmark_error: ImapError | None = None
+    gone: set[int] = field(default_factory=lambda: set[int]())
+    """Messages that are listed but no longer there to be fetched."""
     editor_error: editor.EditorError | None = None
     send_error: smtp_client.SendError | None = None
     connect_error: ImapError | None = None
@@ -242,6 +252,8 @@ def install(monkeypatch: pytest.MonkeyPatch, world: World) -> None:
         return world.trash
 
     def move(_conn: imaplib.IMAP4, uids: list[int], destination: str) -> None:
+        if world.move_error:
+            raise world.move_error
         world.log.append(f"move {uids} -> {destination}")
 
     def delete(_conn: imaplib.IMAP4, uids: list[int]) -> None:
@@ -249,10 +261,17 @@ def install(monkeypatch: pytest.MonkeyPatch, world: World) -> None:
 
     def fetch(_conn: imaplib.IMAP4, folder: str, uid: int) -> bytes:
         world.log.append(f"fetch {folder} {uid}")
+        if uid in world.gone:
+            raise NotFoundError(f"No message with UID {uid} in folder {folder!r}")
         return world.raw
 
     def mark_seen(_conn: imaplib.IMAP4, folder: str, uid: int) -> None:
         world.log.append(f"mark_seen {folder} {uid}")
+
+    def mark_unseen(_conn: imaplib.IMAP4, folder: str, uid: int) -> None:
+        if world.unmark_error:
+            raise world.unmark_error
+        world.log.append(f"mark_unseen {folder} {uid}")
 
     def mark_answered(_conn: imaplib.IMAP4, folder: str, uid: int) -> None:
         if world.mark_error:
@@ -318,6 +337,7 @@ def install(monkeypatch: pytest.MonkeyPatch, world: World) -> None:
         (messages, "delete_messages", delete),
         (messages, "fetch_raw_message", fetch),
         (messages, "mark_seen", mark_seen),
+        (messages, "mark_unseen", mark_unseen),
         (messages, "append_message", append_message),
         (messages, "mark_answered", mark_answered),
         (editor, "open_in_editor", open_in_editor),

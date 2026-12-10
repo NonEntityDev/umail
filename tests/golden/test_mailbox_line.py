@@ -12,7 +12,7 @@ NAMING = {"Using mailbox mailbox.", "Using mailbox work."}
 
 COMMANDS = {
     "email list", "email search", "email read", "email delete", "email move",
-    "email new", "email reply", "email forward",
+    "email new", "email reply", "email forward", "email workflow",
     "folder list", "folder create", "folder delete", "folder rename",
     "attachment list", "attachment save",
 }  # fmt: skip

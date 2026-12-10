@@ -375,6 +375,7 @@ SCENARIOS = [
         lambda w: compose(w, fill_new),
     ),
     Scenario("new_unchanged_cancels", ("email", "new")),
+    Scenario("workflow_skip_and_quit", ("email", "workflow"), "s\nq\n"),
     Scenario(
         "new_invalid_address_retry", ("email", "new"), "y\n", setup_invalid_then_valid
     ),

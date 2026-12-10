@@ -251,6 +251,15 @@ def mark_seen(conn: imaplib.IMAP4, folder: str, uid: int) -> None:
     logger.debug("Marked message %d as read", uid)
 
 
+def mark_unseen(conn: imaplib.IMAP4, folder: str, uid: int) -> None:
+    """Remove the ``\\Seen`` flag, i.e. mark the message as unread."""
+    open_folder(conn, folder, readonly=False)
+    typ, _ = conn.uid("STORE", str(uid), "-FLAGS.SILENT", "(\\Seen)")
+    if typ != "OK":
+        raise ImapError(f"Could not mark message {uid} as unread")
+    logger.debug("Marked message %d as unread", uid)
+
+
 def mark_answered(conn: imaplib.IMAP4, folder: str, uid: int) -> None:
     """Set ``\\Answered`` (and ``\\Seen``): the message was replied to."""
     open_folder(conn, folder, readonly=False)

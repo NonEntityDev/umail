@@ -5,7 +5,7 @@ from collections.abc import Callable, Sequence
 from datetime import date
 from typing import final
 
-from umail.errors import Refused
+from umail.errors import NotFound, Refused
 from umail.imap import client, content_search, locate, messages
 from umail.imap.messages import Message, SortField, SortOrder, Status
 from umail.models import (
@@ -214,6 +214,21 @@ class MessageService:
     def mark_answered(self, folder: str, uid: int) -> None:
         with translated(), self._connections.open() as conn:
             messages.mark_answered(conn, folder, uid)
+
+    def mark_unread(self, folder: str, uid: int) -> None:
+        with translated(), self._connections.open() as conn:
+            messages.mark_unseen(conn, folder, uid)
+
+    def special_folder(self, flag: str, label: str) -> str:
+        """The folder the server marks with ``flag``, written with ``/``.
+
+        ``label`` names it in the error raised when there is none.
+        """
+        with translated(), self._connections.open() as conn:
+            found = messages.find_special_folder(conn, flag)
+        if found is None:
+            raise NotFound(f"No folder is marked as {label} on this server")
+        return client.shown_path(found)
 
     def mark_read(self, folder: str, uid: int) -> None:
         with translated(), self._connections.open() as conn:
