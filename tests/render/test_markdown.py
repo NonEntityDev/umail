@@ -399,3 +399,21 @@ def test_read_message_converts_html_only_bodies() -> None:
     msg.set_content("<p>Hello <b>there</b></p>", subtype="html")
 
     assert read_message(msg.as_bytes()).body == "Hello there"
+
+
+def test_read_message_threading_headers() -> None:
+    msg = make_message(Reply_To="Support <support@x.com>", References="<a@x> <b@x>")
+    msg.set_content("x")
+
+    original = read_message(msg.as_bytes())
+
+    assert original.reply_to == ["Support <support@x.com>"]
+    assert original.message_id == "<abc123@mail.x.com>"
+    assert original.references == "<a@x> <b@x>"
+
+
+def test_read_message_falls_back_to_in_reply_to_for_references() -> None:
+    msg = make_message(In_Reply_To="<prev@x>")
+    msg.set_content("x")
+
+    assert read_message(msg.as_bytes()).references == "<prev@x>"

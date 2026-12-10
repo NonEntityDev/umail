@@ -224,3 +224,22 @@ def test_attachment_summary_includes_forwarded_attachments(tmp_path: Path) -> No
     )
 
     assert attachment_summary(draft) == [("theirs.zip", 10), ("mine.pdf", 6)]
+
+
+def test_threading_headers_are_set_for_replies() -> None:
+    draft = Draft(
+        to=["ana@x.com"], cc=[], bcc=[], subject="Re: Hi", attach=[], body="ok\n",
+        in_reply_to="<orig@x.com>", references="<a@x.com> <orig@x.com>",
+    )  # fmt: skip
+
+    msg = build_message(draft, SENDER)
+
+    assert msg["In-Reply-To"] == "<orig@x.com>"
+    assert msg["References"] == "<a@x.com> <orig@x.com>"
+
+
+def test_threading_headers_are_omitted_otherwise() -> None:
+    msg = build_message(make_draft(), SENDER)
+
+    assert msg["In-Reply-To"] is None
+    assert msg["References"] is None

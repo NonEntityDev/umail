@@ -2,6 +2,7 @@
 
 import logging
 import os
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -96,8 +97,13 @@ def with_options(
         fail(str(e))
 
 
-def compose_and_send(app_ctx: AppContext, initial: Draft) -> None:
-    """Edit ``initial`` in the editor, ask for confirmation and send it."""
+def compose_and_send(
+    app_ctx: AppContext, initial: Draft, on_sent: Callable[[], None] | None = None
+) -> None:
+    """Edit ``initial`` in the editor, ask for confirmation and send it.
+
+    ``on_sent`` runs after a successful send (e.g. to flag the original).
+    """
     config = app_ctx.load_config()
     if config.smtp.email == PLACEHOLDER_EMAIL:
         fail(
@@ -108,7 +114,13 @@ def compose_and_send(app_ctx: AppContext, initial: Draft) -> None:
     text, draft = _edit(render_template(initial))
     if draft is None:
         return
-    draft = replace(draft, forwarded=initial.forwarded)  # not editable in the note
+    # These are not part of the note, so they are carried over from the start.
+    draft = replace(
+        draft,
+        forwarded=initial.forwarded,
+        in_reply_to=initial.in_reply_to,
+        references=initial.references,
+    )
 
     _print_summary(config.smtp.name, config.smtp.email, draft)
     if not Confirm.ask("Send this message?", console=out, default=False):
@@ -129,6 +141,8 @@ def compose_and_send(app_ctx: AppContext, initial: Draft) -> None:
         fail(f"{e}. Your message was saved to {path}{note}")
     count = len(recipients)
     out.print(f"Message sent to {count} recipient{'' if count == 1 else 's'}.")
+    if on_sent is not None:
+        on_sent()
 
 
 def _edit(template: str) -> tuple[str, Draft | None]:

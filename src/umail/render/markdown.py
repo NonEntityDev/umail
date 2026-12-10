@@ -12,6 +12,7 @@ from typing import cast, final, override
 
 import yaml
 
+from umail.render.addresses import format_address
 from umail.render.html_text import html_to_text, normalize_text
 
 _NO_TEXT = "*(no text content)*"
@@ -81,6 +82,10 @@ class ReadMessage:
     body: str
     """The text body (``text/plain``, else the HTML converted to text)."""
     attachments: list[Attachment]
+    reply_to: list[str] = field(default_factory=list[str])
+    message_id: str = ""
+    references: str = ""
+    """The ``References`` header, or ``In-Reply-To`` if there is none."""
 
 
 def read_message(raw: bytes) -> ReadMessage:
@@ -94,6 +99,9 @@ def read_message(raw: bytes) -> ReadMessage:
         date=_date(msg),
         body=_body_text(msg).strip("\n"),
         attachments=list(_attachments(msg)),
+        reply_to=_addresses(msg, "Reply-To"),
+        message_id=_header(msg, "Message-ID"),
+        references=_header(msg, "References") or _header(msg, "In-Reply-To"),
     )
 
 
@@ -178,7 +186,7 @@ def _addresses(msg: EmailMessage, name: str) -> list[str]:
     ):
         display_name = " ".join(display_name.split())
         if display_name and address:
-            result.append(f"{display_name} <{address}>")
+            result.append(format_address(display_name, address))
         elif address or display_name:
             result.append(address or display_name)
     return result

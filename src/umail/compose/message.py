@@ -34,6 +34,10 @@ def build_message(draft: Draft, sender: ServerConfig) -> EmailMessage:
     if draft.cc:
         msg["Cc"] = ", ".join(draft.cc)
     msg["Subject"] = draft.subject
+    if draft.in_reply_to:
+        msg["In-Reply-To"] = draft.in_reply_to
+    if draft.references:
+        msg["References"] = draft.references
     msg["Date"] = localtime()
     msg["Message-ID"] = make_msgid(domain=sender.email.rpartition("@")[2])
 

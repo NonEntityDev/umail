@@ -9,11 +9,12 @@ from typing import cast, final, override
 
 import yaml
 
+from umail.render.addresses import format_address
+
 _KEYS = ("to", "cc", "bcc", "subject", "attach")
 _BANNER = re.compile(r"\A<!-- ERROR:[^\n]*-->\n")
 _FRONTMATTER = re.compile(r"\A---\n(.*?\n)?---[ \t]*(?:\n|\Z)(.*)\Z", re.DOTALL)
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-_NEEDS_QUOTES = re.compile(r'[,;:<>()@\[\]\\".]')
 
 
 @final
@@ -46,6 +47,10 @@ class Draft:
     body: str
     forwarded: list[MemoryAttachment] = field(default_factory=list[MemoryAttachment])
     """Attachments of a forwarded message; not part of the editable note."""
+    in_reply_to: str = ""
+    """``Message-ID`` of the message being answered; not part of the note."""
+    references: str = ""
+    """``References`` header of the reply; not part of the note."""
 
 
 def split_addresses(values: Sequence[str]) -> list[str]:
@@ -69,7 +74,7 @@ def split_addresses(values: Sequence[str]) -> list[str]:
             if not _valid_address(address):
                 shown = f"{name} <{address}>" if name else address
                 raise DraftError(f"Invalid address: {shown}")
-            result.append(_format(" ".join(name.split()), address))
+            result.append(format_address(name, address))
     return result
 
 
@@ -80,14 +85,6 @@ def _valid_address(address: str) -> bool:
         and "@" not in domain
         and not any(c.isspace() for c in address)
     )
-
-
-def _format(name: str, address: str) -> str:
-    if not name:
-        return address
-    if _NEEDS_QUOTES.search(name):
-        name = '"' + name.replace("\\", "\\\\").replace('"', '\\"') + '"'
-    return f"{name} <{address}>"
 
 
 def render_template(draft: Draft, error: str | None = None) -> str:

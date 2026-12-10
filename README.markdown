@@ -5,7 +5,7 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 > Status: early development. Today it can create its configuration file, list
 > the folders of an IMAP account, search emails, move them to Trash or delete
 > them, list their attachments, read them in your editor (as a Markdown note, ready for Obsidian) and
-> write, send and forward emails. Replying is planned.
+> write, send, reply to and forward emails.
 
 ## Commands at a glance
 
@@ -20,6 +20,7 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 | `umail email read UID` | Open a message in `$EDITOR` and mark it as read ([section 6](#6-read-an-email)). |
 | `umail attachment list UID` | Show the name, size and type of a message's attachments ([section 8](#8-list-and-save-attachments)). |
 | `umail attachment save UID NAME TARGET` | Save one attachment to a file ([section 8](#8-list-and-save-attachments)). |
+| `umail email reply UID` | Reply to a message, threaded with the original ([section 10](#10-reply-to-an-email)). |
 | `umail email forward UID` | Forward a message, inline or as an attachment ([section 9](#9-forward-an-email)). |
 | `umail email new` | Write a Markdown message in `$EDITOR` and send it ([section 7](#7-write-a-new-email)). |
 
@@ -40,6 +41,7 @@ umail attachment save 123 "Budget 2027.pdf" ~/Downloads   # keep one of them
 umail email move 123 Folders/Receipts   # file it away
 umail email delete 124             # move it to Trash, after confirming
 umail email new --to ana@x.com --subject "Hello"
+umail email reply 123                  # answer it (add --all for everyone)
 umail email forward 123 --to bob@x.com    # pass an email on
 ```
 
@@ -610,6 +612,60 @@ attach: []
   after a failed send) is as in section 7. The re-attached files are not part of
   the saved draft; run the command again to resend.
 - An attachment that cannot be decoded is skipped with a warning.
+
+## 10. Reply to an email
+
+```sh
+poetry run python -m umail email reply 123
+poetry run python -m umail email reply 123 --all
+poetry run python -m umail email reply 123 --no-quote --folder Work
+```
+
+It works like `email new` (same editor, confirmation and options: `--to`, `--cc`,
+`--bcc`, `--subject`, `--attach`; values you pass are added to the prefilled
+ones), but the note is prefilled from the original message. Write your answer at
+the top, above the quoted original:
+
+```markdown
+---
+to:
+  - Patricia Ludwig <patricia@protonmail.com>
+cc: []
+bcc: []
+subject: 'Re: Take a look on that'
+attach: []
+---
+
+(your reply goes here)
+
+> On 2026-12-10 00:42, Patricia Ludwig <patricia@protonmail.com> wrote:
+>
+> Hi Andre, ...
+```
+
+- **Who gets it:** the `Reply-To` address if the original has one, otherwise its
+  `From`. If the original was sent by you, the reply goes to the people you sent it
+  to. `--all` also copies everyone else on the `To` and `Cc` lines, never your own
+  addresses (`smtp.email` and `imap.email`) and nobody twice. When the original has
+  a `Reply-To`, the sender is reached through it and is not copied separately.
+  Change any of it in the note; if the original has no usable address, `to` is
+  empty. Mailing-list headers such as `List-Post` are not used.
+- **Subject:** `Re: ` plus the original subject; an existing `Re:` is not
+  repeated. `--subject` replaces it.
+- **Quoting:** the original text (plain text, or the HTML converted to text) is
+  quoted with `>` under an attribution line. `--no-quote` leaves it out. Its
+  attachments are not included; use `forward` for that.
+- **Threading:** `In-Reply-To` is the original's `Message-ID` and `References` is
+  the original's `References` plus that ID, so mail apps show the reply in the same
+  conversation. They are set from the original, not from the note. Without a
+  `Message-ID` in the original, neither header is set.
+- **After a successful send** the original is marked as answered and read (flags
+  `\Answered` and `\Seen`). If the server refuses that, you get a warning, since
+  the reply has already gone out. Declining the confirmation, cancelling or a
+  failed send leave the original untouched.
+- Everything else (the error banner for bad input, the confirmation that cannot
+  be skipped, no copy in the Sent folder, the saved draft after a failed send,
+  cancelling by closing the editor without changes) is as in section 7.
 
 ## Logging
 

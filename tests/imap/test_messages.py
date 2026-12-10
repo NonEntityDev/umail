@@ -14,6 +14,7 @@ from umail.imap.messages import (
     fetch_raw_message,
     find_trash_folder,
     get_messages,
+    mark_answered,
     mark_seen,
     move_messages,
     parse_header,
@@ -591,3 +592,22 @@ def test_mark_seen_failure() -> None:
 
     with pytest.raises(ImapError, match="Could not mark message 5 as read"):
         mark_seen(conn_of(fake), "Work", 5)
+
+
+def test_mark_answered_sets_both_flags() -> None:
+    fake = FakeConn([])
+
+    mark_answered(conn_of(fake), "Work", 5)
+
+    assert fake.calls == [
+        ("select", '"Work"', False),
+        ("STORE", "5", "+FLAGS.SILENT", "(\\Seen \\Answered)"),
+    ]
+
+
+def test_mark_answered_failure() -> None:
+    fake = FakeConn([])
+    fake.store_status = "NO"
+
+    with pytest.raises(ImapError, match="Could not mark message 5 as answered"):
+        mark_answered(conn_of(fake), "Work", 5)
