@@ -146,9 +146,14 @@ def install(monkeypatch: pytest.MonkeyPatch, world: World) -> None:
         world.log.append(f"delete_folder {name}")
 
     def search_messages(
-        _conn: imaplib.IMAP4, folder: str, status: Status, limit: int | None
+        _conn: imaplib.IMAP4,
+        folder: str,
+        status: Status,
+        limit: int | None,
+        sender: str | None = None,
     ) -> list[Message]:
-        world.log.append(f"search {folder} {status.value} limit={limit}")
+        origin = "" if sender is None else f" from={sender}"
+        world.log.append(f"search {folder} {status.value} limit={limit}{origin}")
         return list(world.found)[:limit]
 
     def get_messages(

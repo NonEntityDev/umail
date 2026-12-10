@@ -611,3 +611,27 @@ def test_mark_answered_failure() -> None:
 
     with pytest.raises(ImapError, match="Could not mark message 5 as answered"):
         mark_answered(conn_of(fake), "Work", 5)
+
+
+@pytest.mark.usefixtures("utc")
+def test_sender_adds_a_quoted_from_criterion() -> None:
+    fake = FakeConn([])
+
+    search_messages(conn_of(fake), "INBOX", Status.ALL, sender="claro.com.br")
+
+    assert fake.calls[1] == ("SEARCH", "ALL", "FROM", '"claro.com.br"')
+
+
+@pytest.mark.usefixtures("utc")
+def test_sender_text_cannot_break_out_of_its_quotes() -> None:
+    fake = FakeConn([])
+
+    search_messages(conn_of(fake), "INBOX", sender='a" OR ALL "b\\')
+
+    assert fake.calls[1] == ("SEARCH", "UNSEEN", "FROM", '"a\\" OR ALL \\"b\\\\"')
+
+
+@pytest.mark.parametrize("text", ["caf\u00e9", "a\r\nb", "a\x00b", "\u202e"])
+def test_sender_must_be_plain_printable_ascii(text: str) -> None:
+    with pytest.raises(ImapError, match="plain printable ASCII"):
+        search_messages(conn_of(FakeConn([])), "INBOX", sender=text)

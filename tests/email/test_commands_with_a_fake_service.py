@@ -28,9 +28,14 @@ class FakeMessages:
     error: Exception | None = None
 
     def search(
-        self, folder: str, status: Status, limit: int | None
+        self,
+        folder: str,
+        status: Status,
+        limit: int | None,
+        sender: str | None = None,
     ) -> tuple[MessageSummary, ...]:
-        self.calls.append(f"search {folder} {status.value} {limit}")
+        origin = "" if sender is None else f" from {sender}"
+        self.calls.append(f"search {folder} {status.value} {limit}{origin}")
         return (ONE,)
 
     def plan_deletion(
@@ -126,3 +131,23 @@ def test_move_error(tmp_path: Path, fake: FakeMessages) -> None:
     code, _, stderr = invoke(tmp_path, "move", "7", "Nope")
 
     assert (code, stderr) == (1, "Error: Folder Nope does not exist\n")
+
+
+def test_search_from_filters_and_is_announced(
+    tmp_path: Path, fake: FakeMessages
+) -> None:
+    code, stdout, _ = invoke(tmp_path, "search", "--from", " Claro.com.br ")
+
+    assert code == 0
+    assert stdout.startswith(
+        "Listing emails on INBOX with status unread from Claro.com.br...\n\n"
+    )
+    assert fake.calls == ["search INBOX unread None from  Claro.com.br "]
+
+
+def test_search_without_from_has_no_filter(tmp_path: Path, fake: FakeMessages) -> None:
+    code, stdout, _ = invoke(tmp_path, "search")
+
+    assert code == 0
+    assert " from " not in stdout.splitlines()[0]
+    assert fake.calls == ["search INBOX unread None"]

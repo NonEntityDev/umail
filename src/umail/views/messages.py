@@ -121,15 +121,18 @@ def render_messages(messages: Sequence[MessageSummary]) -> Table:
     return table
 
 
-def show_listing(folder: str, status: str) -> None:
-    """Announce what is about to be listed."""
+def show_listing(folder: str, status: str, sender: str | None = None) -> None:
+    """Announce what is about to be listed, with the filters in effect."""
     text = Text.assemble(
         "Listing emails on ",
         (folder, HIGHLIGHT_STYLE),
         " with status ",
         (status, HIGHLIGHT_STYLE),
-        "...",
     )
+    if sender is not None:
+        text.append(" from ")
+        text.append(sender, style=HIGHLIGHT_STYLE)
+    text.append("...")
     out.print(text, soft_wrap=True)
     out.print()
 

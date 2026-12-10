@@ -20,6 +20,16 @@ def search(
         Status,
         typer.Option("--status", "-s", help="Which messages to list."),
     ] = Status.UNREAD,
+    sender: Annotated[
+        str | None,
+        typer.Option(
+            "--from",
+            metavar="TEXT",
+            help="Only messages from this address or part of it, e.g. claro.com.br "
+            + "(ignores case).",
+            show_default="any sender",
+        ),
+    ] = None,
     limit: Annotated[
         int | None,
         typer.Option(
@@ -36,8 +46,9 @@ def search(
     Unread messages are shown in green and read messages in gray.
     """
     services = cast(AppContext, ctx.obj).services()
-    view.show_listing(folder, status.value)
-    view.show_messages(services.messages.search(folder, status, limit))
+    shown_sender = " ".join(sender.split()) if sender is not None else None
+    view.show_listing(folder, status.value, shown_sender)
+    view.show_messages(services.messages.search(folder, status, limit, sender))
 
 
 def register(app: typer.Typer) -> None:

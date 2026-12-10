@@ -7,7 +7,7 @@ import pytest
 
 from tests.helpers import VALID, write_config
 from umail.config import ServerConfig
-from umail.errors import NotFound, Refused, ServerError
+from umail.errors import InvalidInput, NotFound, Refused, ServerError
 from umail.imap import client, messages
 from umail.imap.client import ImapError, NotFoundError
 from umail.imap.messages import Message, Status
@@ -55,9 +55,14 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
         return cast(imaplib.IMAP4, cast(object, Conn(state)))
 
     def search(
-        _c: imaplib.IMAP4, folder: str, status: Status, limit: int | None
+        _c: imaplib.IMAP4,
+        folder: str,
+        status: Status,
+        limit: int | None,
+        sender: str | None = None,
     ) -> list[Message]:
-        state.log.append(f"search {folder} {status.value} {limit}")
+        origin = "" if sender is None else f" from {sender}"
+        state.log.append(f"search {folder} {status.value} {limit}{origin}")
         return list(KNOWN.values())
 
     def get(_c: imaplib.IMAP4, folder: str, uids: list[int]) -> list[Message]:
@@ -190,7 +195,14 @@ def test_move_to_the_same_folder_is_refused(
 def test_server_failures_are_server_errors(
     service: MessageService, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def search(_c: imaplib.IMAP4, _f: str, _s: Status, _l: int | None) -> list[Message]:
+    def search(
+        _c: imaplib.IMAP4,
+        _f: str,
+        _s: Status,
+        _l: int | None,
+        sender: str | None = None,
+    ) -> list[Message]:
+        del sender
         raise ImapError("Search failed")
 
     monkeypatch.setattr(messages, "search_messages", search)
@@ -198,3 +210,20 @@ def test_server_failures_are_server_errors(
     with pytest.raises(ServerError, match="Search failed"):
         _ = service.search("INBOX", Status.ALL, None)
     assert world.logouts == 1
+
+
+def test_search_passes_the_sender_trimmed(
+    service: MessageService, world: World
+) -> None:
+    _ = service.search("INBOX", Status.ALL, None, "  Claro.COM.br ")
+
+    assert world.log == ["search INBOX all None from Claro.COM.br"]
+
+
+@pytest.mark.parametrize("text", ["", "   ", "caf\u00e9", "a\x00b"])
+def test_search_refuses_unusable_senders(
+    service: MessageService, world: World, text: str
+) -> None:
+    with pytest.raises(InvalidInput):
+        _ = service.search("INBOX", Status.ALL, None, text)
+    assert world.log == []

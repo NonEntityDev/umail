@@ -15,7 +15,7 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 | `umail folder list` | List the IMAP folders ([section 3](#3-list-create-and-delete-folders)). |
 | `umail folder create PATH` | Create a folder and its missing parents ([section 3](#3-list-create-and-delete-folders)). |
 | `umail folder delete PATH` | Delete a folder and its messages, after confirming ([section 3](#3-list-create-and-delete-folders)). |
-| `umail email search` | List messages, newest first, unread by default ([section 4](#4-search-emails)). |
+| `umail email search` | List messages, newest first, unread by default; filter with `--from` ([section 4](#4-search-emails)). |
 | `umail email move UID... FOLDER` | Move messages to another folder ([section 5](#5-delete-and-move-emails)). |
 | `umail email delete UID...` | Move messages to Trash, or `--hard` delete them ([section 5](#5-delete-and-move-emails)). |
 | `umail email read UID` | Open a message in `$EDITOR` and mark it as read ([section 6](#6-read-an-email)). |
@@ -37,6 +37,7 @@ umail folder list                  # which folders exist
 umail folder create Work/Clients   # make a new one
 umail folder delete Work/Clients   # remove it again, after confirming
 umail email search                 # what is unread; note the UIDs
+umail email search --from claro.com.br   # only what a sender wrote
 umail email read 123               # read it (Vim: :w ~/notes/ to keep a copy)
 umail attachment list 123          # which files does it carry
 umail attachment save 123 "Budget 2027.pdf" ~/Downloads   # keep one of them
@@ -182,8 +183,24 @@ poetry run python -m umail folder list
 
 This connects to the `imap` server from the settings file, logs in using the
 `password_command`, and prints a table of the account's folders with their IMAP
-flags. Folder names are decoded, so `Entrada &AOc-&APU-es` shows as
-`Entrada ções`.
+flags, followed by how many were found. Folder names are decoded, so
+`Entrada &AOc-&APU-es` shows as `Entrada ções`.
+
+```
+Folder         Flags
+─────────────────────────────
+Entrada ções
+INBOX          \HasNoChildren
+Sent           \Sent
+Trash          \Trash
+Work           \HasChildren
+Work/Clients   \HasNoChildren
+─────────────────────────────
+6 folders found.
+```
+
+The header is cyan, special folders (`\Sent`, `\Trash`, ...) have their flag in
+green and the count line is gray.
 
 Errors such as a wrong host, a failed login or a failing password command are
 shown as a single `Error: ...` line with exit code 1.
@@ -259,41 +276,51 @@ poetry run python -m umail email search                      # unread messages i
 poetry run python -m umail email search --status all         # every message
 poetry run python -m umail email search --folder "Work" --status read
 poetry run python -m umail email search --status all --limit 20   # the 20 newest
+poetry run python -m umail email search --from claro.com.br  # only from that sender
 ```
 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `-f/--folder` | `INBOX` | Folder to search. Use the names shown by `folder list`. |
 | `-s/--status` | `unread` | `unread`, `read` or `all`, according to the IMAP `\Seen` flag. |
+| `--from TEXT` | any sender | Only messages whose sender contains `TEXT`: a full address (`ana@claro.com.br`) or a fragment (`claro.com.br`, `@claro`, `ana`). Upper and lower case do not matter. |
 | `-n/--limit` | no limit | Show at most this many messages, the newest ones. |
+
+The filters combine: `--status all --from claro.com.br --limit 5` lists the five
+newest messages from that sender, read or not. The `--from` text must be plain
+ASCII (an address or part of one); quotes and other special characters are
+treated as ordinary text.
 
 There is no date filter. Without `--limit` the command lists every message with
 the chosen status, so `--status all` on a large folder can take a while. With
 `--limit` it first fetches only the received dates of the matching messages and
 then the headers of the newest N, so it stays fast on large folders.
 
-Each message is printed as a block, newest first, separated by `---`:
+The first line says what is being listed, filters included (the folder, the
+status and the sender text are shown in purple), then comes a table, newest
+message first:
 
 ```
----
-UID: 123
-From: andre@example.com
-Subject: FWD: Take a look on that
-Received: 2026-12-10 00:42
-Attachments: 2 application/zip, 1 application/pdf
----
-UID: 124
-From: patricia@example.com
-Subject: To be archived.
-Received: 2026-12-09 09:42
+Listing emails on INBOX with status unread from claro.com.br...
+
+UID   Message
+───────────────────────────────────────────────────────
+123   Dec, 10th of 2026 - 12:42am
+      FWD: Take a look on that
+      andre@example.com
+      Attachments: 2 application/zip, 1 application/pdf
+
+124   Dec, 9th of 2026 - 09:42am
+      To be archived.
+      patricia@example.com
 ```
 
-| Field | Meaning |
+| Part | Meaning |
 | --- | --- |
 | `UID` | The message's unique id in that folder (see below). |
-| `From` | The sender's address. |
-| `Subject` | The subject, with encoded words decoded. |
-| `Received` | When the server received it, in your local time, as `YYYY-MM-DD HH:MM`. |
+| Date | When the server received it, in your local time and a 12-hour clock: `Dec, 10th of 2026 - 12:42am`. |
+| Subject | The subject, with encoded words decoded. |
+| Sender | The sender's address. |
 | `Attachments` | The attachments, counted by MIME type (`2 application/zip, 1 application/pdf`), most frequent first. The line only appears when there is at least one. |
 
 A part counts as an attachment when its `Content-Disposition` is `attachment`, or
@@ -303,8 +330,9 @@ counts as one (`message/rfc822`). The MIME types are the ones the sender declare
 file can show up as `application/octet-stream`. The count comes from the message's MIME structure, so no
 attachment content is downloaded.
 
-Unread messages are shown in **green** and read messages in gray; the `---`
-separators are always gray. When the output is piped or redirected the colours are dropped.
+**Colours.** An unread message has a white UID, a yellow date, a green subject
+and an orange sender. Everything of a read message is gray, so unread mail
+stands out. When the output is piped or redirected the colours are dropped.
 
 The folder is opened read-only, so searching never marks anything as read.
 
@@ -326,7 +354,7 @@ poetry run python -m umail email delete 123 --force          # no confirmation
 
 The arguments are the `UID`s shown by `email search`, separated by spaces, and
 `--folder` (default `INBOX`) is the folder that holds them. The command first
-prints the same summary as `email search` for every message and then asks **once**
+prints a summary block (UID, sender, subject, date) for every message and then asks **once**
 for confirmation, defaulting to "no":
 
 ```
@@ -717,6 +745,43 @@ Accepted values are the standard level names (`DEBUG`, `INFO`, `WARNING`,
 `ERROR`, `CRITICAL`, in any case) or a number. Passwords and the output of the
 password command are never logged.
 
+## Test and build locally
+
+Everything below runs from a clone of the repository, with Python 3.14 or newer
+and [Poetry](https://python-poetry.org/) installed.
+
+```sh
+git clone <repository-url> umail
+cd umail
+poetry install                 # the app and the development tools
+```
+
+**Run the tests.** The suite never touches a real mail server or your settings
+file; it runs in a few seconds.
+
+```sh
+poetry run poe test            # the tests only
+poetry run poe check           # lint, types, security scan and the tests
+```
+
+**Build the package.** This creates a wheel and a source archive in `dist/`:
+
+```sh
+poetry build
+```
+
+**Try the built package** in a clean environment, as a user would install it:
+
+```sh
+python3 -m venv /tmp/umail-try
+/tmp/umail-try/bin/pip install dist/umail-0.1.0-py3-none-any.whl
+/tmp/umail-try/bin/umail --help
+```
+
+The same wheel can be installed for everyday use with
+`pipx install dist/umail-0.1.0-py3-none-any.whl`, which puts `umail` on your
+`PATH` (create the settings file with `umail config init`, as in section 1).
+
 ## Development
 
 ```sh
@@ -764,3 +829,9 @@ If the change is intended, regenerate the files and review the diff:
 ```sh
 UMAIL_UPDATE_GOLDEN=1 poetry run pytest tests/golden
 ```
+
+## License
+
+umail is released under the [MIT License](LICENSE): you can use, copy, modify
+and distribute it, as long as the copyright notice and the license text are kept.
+It comes with no warranty.

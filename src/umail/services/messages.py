@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from typing import final
 
-from umail.errors import Refused
+from umail.errors import InvalidInput, Refused
 from umail.imap import client, messages
 from umail.imap.messages import Message, Status
 from umail.models import (
@@ -39,11 +39,28 @@ class MessageService:
         self._connections = connections
 
     def search(
-        self, folder: str, status: Status, limit: int | None
+        self,
+        folder: str,
+        status: Status,
+        limit: int | None,
+        sender: str | None = None,
     ) -> tuple[MessageSummary, ...]:
-        """Messages of ``folder``, newest first."""
+        """Messages of ``folder``, newest first.
+
+        ``sender`` keeps the messages whose ``From`` contains that text (a full
+        address or a fragment, ignoring case).
+        """
+        if sender is not None:
+            sender = " ".join(sender.split())
+            if not sender:
+                raise InvalidInput("The sender filter cannot be empty")
+            if not sender.isascii() or not sender.isprintable():
+                raise InvalidInput(
+                    "The sender filter must be an address or part of one, "
+                    + "in plain ASCII characters"
+                )
         with translated(), self._connections.open() as conn:
-            found = messages.search_messages(conn, folder, status, limit)
+            found = messages.search_messages(conn, folder, status, limit, sender)
         return tuple(_summary(m) for m in found)
 
     def plan_deletion(

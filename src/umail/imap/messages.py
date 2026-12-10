@@ -69,6 +69,13 @@ def open_folder(conn: imaplib.IMAP4, folder: str, *, readonly: bool) -> None:
         raise ImapError(f"Cannot open folder {folder!r}: {detail}")
 
 
+def _quote_search_text(text: str) -> str:
+    """``text`` as one IMAP quoted string; only plain printable ASCII is allowed."""
+    if not text.isascii() or not text.isprintable():
+        raise ImapError("Search text must be plain printable ASCII characters")
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
 def _search_uids(conn: imaplib.IMAP4, *criteria: str) -> list[int]:
     typ, data = conn.uid("SEARCH", *criteria)
     if typ != "OK":
@@ -82,8 +89,12 @@ def search_messages(
     folder: str,
     status: Status = Status.UNREAD,
     limit: int | None = None,
+    sender: str | None = None,
 ) -> list[Message]:
     """Return the messages of ``folder`` with the given status, newest first.
+
+    With ``sender`` only messages whose ``From`` header contains that text are
+    returned (the server matches substrings, ignoring case).
 
     With ``limit`` only that many (the newest) are returned. To avoid
     downloading the headers of the whole folder, the received dates of all
@@ -92,7 +103,10 @@ def search_messages(
     The folder is opened read-only, so nothing is marked as read.
     """
     open_folder(conn, folder, readonly=True)
-    uids = _search_uids(conn, _STATUS_CRITERIA[status])
+    criteria = [_STATUS_CRITERIA[status]]
+    if sender is not None:
+        criteria += ["FROM", _quote_search_text(sender)]
+    uids = _search_uids(conn, *criteria)
     logger.debug("Found %d %s messages in %r", len(uids), status, folder)
     if limit is not None and len(uids) > limit:
         uids = _newest_uids(conn, uids, limit)

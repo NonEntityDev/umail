@@ -31,6 +31,7 @@ class FakeConn:
 class Recorder:
     def __init__(self) -> None:
         self.args: list[tuple[str, Status, int | None]] = []
+        self.senders: list[str | None] = []
         self.conn = FakeConn()
 
 
@@ -46,7 +47,9 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
         folder: str,
         status: Status = Status.UNREAD,
         limit: int | None = None,
+        sender: str | None = None,
     ) -> list[Message]:
+        rec.senders.append(sender)
         rec.args.append((folder, status, limit))
         return [
             Message(
@@ -140,6 +143,7 @@ def test_no_messages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         _folder: str,
         _status: Status = Status.UNREAD,
         _limit: int | None = None,
+        _sender: str | None = None,
     ) -> list[Message]:
         return []
 
@@ -163,6 +167,7 @@ def test_imap_error_is_a_clean_error(
         folder: str,
         _status: Status = Status.UNREAD,
         _limit: int | None = None,
+        _sender: str | None = None,
     ) -> list[Message]:
         raise ImapError(f"Cannot open folder {folder!r}: nope")
 
