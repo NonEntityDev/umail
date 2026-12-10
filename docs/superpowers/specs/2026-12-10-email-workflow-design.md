@@ -84,6 +84,15 @@ Nothing is asked. The draft is the one `email forward` builds by default: the
 original quoted inline, with its attachments. The usual warning is shown for an
 attachment that cannot be decoded. The user adds `to` in the note.
 
+### Attachments (reply and forward)
+
+Added after the first version. Before the editor opens, `Attach file (Enter to
+continue):` is asked until an empty line. Each path is checked at once (it must be
+a readable file); a refused one is reported and asked again. `~` is expanded,
+quotes around the whole path are dropped, and Tab completes file names. The files
+are added to the note's `attach` list, after any a forward brings along. Ctrl-C or
+end of input returns to the menu. `email reply` and `email forward` are unchanged.
+
 ### Move
 
 At the `Move to:` prompt:

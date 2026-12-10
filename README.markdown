@@ -1106,6 +1106,11 @@ Type the letter and press Enter.
 
 - **Moving on:** only a completed action opens the next message. If you leave a
   reply or forward unchanged, or something fails, you are back at the menu.
+- **Attachments:** `r` and `f` ask `Attach file (Enter to continue):` before
+  the editor opens. Type one path per line, with Tab completing names (`~` works,
+  spaces need no quoting), and press Enter on an empty line when done. The files
+  are listed under `attach` in the note, where you can still remove one; a forward
+  keeps the original's attachments as well. Ctrl-C goes back to the menu.
 - **Sending** asks for confirmation as in sections 7, 9 and 10; answering no
   saves a draft, which also counts as done.
 - **Unread:** a message you act on is marked as read. One you skip, or quit on,

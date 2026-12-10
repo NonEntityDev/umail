@@ -3,6 +3,7 @@
 from rich.prompt import Confirm
 from rich.text import Text
 
+from umail.infra.completion import completing_paths
 from umail.infra.console import out
 
 
@@ -18,3 +19,14 @@ def ask(question: str) -> str | None:
     except EOFError, KeyboardInterrupt:
         out.print()
         return None
+
+
+def ask_path(question: str) -> str | None:
+    """Like :func:`ask` for a file path, which Tab completes."""
+    with completing_paths():
+        try:
+            # input() itself gets the question, so line editing cannot erase it
+            return input(f"{question} ").strip()
+        except (EOFError, KeyboardInterrupt):
+            out.print()
+            return None

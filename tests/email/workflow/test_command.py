@@ -335,7 +335,7 @@ def test_reply_asks_sender_or_all_when_others_are_on_it(
     state = world()
     state.edits = [write_reply]
 
-    output = run(monkeypatch, tmp_path, state, f"r\n{answer}\ny\nq\n")
+    output = run(monkeypatch, tmp_path, state, f"r\n{answer}\n\ny\nq\n")
 
     assert QUESTION in said(output)
     assert ("carol@x.com" in sent(state)) is copied
@@ -350,7 +350,7 @@ def test_reply_to_a_message_only_to_me_asks_nothing(
     state.raw = raw_message("Bob <bob@x.com>")
     state.edits = [write_reply]
 
-    output = run(monkeypatch, tmp_path, state, "r\ny\nq\n")
+    output = run(monkeypatch, tmp_path, state, "r\n\ny\nq\n")
 
     assert QUESTION not in said(output)
     assert "To: Bob <bob@x.com>" in sent(state)
@@ -368,7 +368,7 @@ def test_a_reply_saved_as_draft_moves_on_without_marking_answered(
     state.raw = raw_message("Bob <bob@x.com>")
     state.edits = [write_reply]
 
-    output = run(monkeypatch, tmp_path, state, "r\nn\nq\n")
+    output = run(monkeypatch, tmp_path, state, "r\n\nn\nq\n")
 
     assert "Saved to Drafts. Not sent." in said(output)
     assert log(state, "--- sent", "mark_answered") == []
@@ -385,7 +385,7 @@ def test_an_abandoned_note_returns_to_the_menu(
         state.raw = raw_message("Bob <bob@x.com>")
     state.edits = [unchanged]
 
-    output = run(monkeypatch, tmp_path, state, f"{key}\nq\n")
+    output = run(monkeypatch, tmp_path, state, f"{key}\n\nq\n")
 
     assert said(output).count(MENU) == 2
     assert log(state, "mark_seen", "--- sent", "--- appended") == []
@@ -409,7 +409,7 @@ def test_forward_sends_with_attachments_and_marks_read(
     state.raw = make_raw(attachments=[("a.pdf", b"%PDF")])
     state.edits = [add_recipient]
 
-    output = run(monkeypatch, tmp_path, state, "f\ny\nq\n")
+    output = run(monkeypatch, tmp_path, state, "f\n\ny\nq\n")
 
     assert output.startswith("exit: 0")
     assert "attachment: a.pdf" in sent(state)
@@ -424,7 +424,7 @@ def test_a_failed_send_returns_to_the_menu_and_keeps_the_text(
     state.edits = [add_recipient]
     state.send_error = SendError("Cannot connect to smtp.example.com:587: refused")
 
-    output = run(monkeypatch, tmp_path, state, "f\ny\nq\n")
+    output = run(monkeypatch, tmp_path, state, "f\n\ny\nq\n")
 
     assert output.startswith("exit: 0")
     assert "Your message was saved to" in said(output)
@@ -440,7 +440,7 @@ def test_a_failed_answered_flag_warns_and_moves_on(
     state.edits = [write_reply]
     state.mark_error = ImapError("Could not mark message 103 as answered")
 
-    output = run(monkeypatch, tmp_path, state, "r\ny\nq\n")
+    output = run(monkeypatch, tmp_path, state, "r\n\ny\nq\n")
 
     assert "the reply was sent" in said(output)
     assert log(state, "mark_seen") == ["mark_seen INBOX 103"]
@@ -454,7 +454,7 @@ def test_a_failed_read_mark_after_sending_still_moves_on(
     state.edits = [add_recipient]
     state.seen_error = ImapError("Could not mark message 103 as read")
 
-    output = run(monkeypatch, tmp_path, state, "f\ny\nq\n")
+    output = run(monkeypatch, tmp_path, state, "f\n\ny\nq\n")
 
     assert "Error: Could not mark message 103 as read" in said(output)
     assert log(state, "fetch")[-1] == "fetch INBOX 102"
@@ -480,7 +480,7 @@ def test_replying_to_a_sender_the_parser_refuses_works(
     state.raw = raw_message("=?utf-8?q?Eve=0Ax?= <e@x.y>")
     state.edits = [write_reply]
 
-    output = run(monkeypatch, tmp_path, state, "r\ny\nq\n")
+    output = run(monkeypatch, tmp_path, state, "r\n\ny\nq\n")
 
     assert output.startswith("exit: 0")
     assert "e@x.y" in sent(state)
@@ -527,10 +527,92 @@ def test_no_answer_to_the_send_question_keeps_the_text_and_the_menu(
     state = world()
     state.edits = [add_recipient]
 
-    output = run(monkeypatch, tmp_path, state, "f\n")
+    output = run(monkeypatch, tmp_path, state, "f\n\n")
 
     assert output.startswith("exit: 0")
     assert "Not sent. Your message was saved to" in said(output)
     assert "--- saved draft ---" in output
     assert "ana@x.com" in output.split("--- saved draft ---")[1]
     assert log(state, "mark_seen", "--- sent") == []
+
+
+
+ASK = "Attach file (Enter to continue):"
+
+
+def a_file(tmp_path: Path, name: str, size: int = 2048) -> Path:
+    path = tmp_path / name
+    _ = path.write_bytes(b"x" * size)
+    return path
+
+
+@pytest.mark.parametrize(("key", "answers"), [("r", "r\n\n"), ("f", "f\n")])
+def test_files_typed_at_the_prompt_are_attached(
+    key: str, answers: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    one = a_file(tmp_path, "my report.pdf")
+    two = a_file(tmp_path, "chart.png", 3)
+    state = world()
+    state.edits = [write_reply if key == "r" else add_recipient]
+
+    output = run(
+        monkeypatch, tmp_path, state, f"{answers}{one}\n'{two}'\n\ny\nq\n"
+    )
+
+    assert output.startswith("exit: 0")
+    assert said(output).count(ASK) == 3
+    assert "Added my report.pdf (2.0 KB)" in said(output)
+    assert "Added chart.png (3 B)" in said(output)
+    assert "attachment: my report.pdf" in sent(state)
+    assert "attachment: chart.png" in sent(state)
+    assert "my report.pdf" in log(state, "--- editor opened")[0]
+
+
+def test_added_files_join_the_attachments_of_a_forward(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    extra = a_file(tmp_path, "extra.txt")
+    state = world()
+    state.raw = make_raw(attachments=[("original.pdf", b"%PDF")])
+    state.edits = [add_recipient]
+
+    _ = run(monkeypatch, tmp_path, state, f"f\n{extra}\n\ny\nq\n")
+
+    assert "attachment: original.pdf" in sent(state)
+    assert "attachment: extra.txt" in sent(state)
+
+
+def test_a_wrong_path_is_reported_and_asked_again(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    good = a_file(tmp_path, "good.txt")
+    state = world()
+    state.edits = [add_recipient]
+    missing = tmp_path / "nope.txt"
+
+    output = run(
+        monkeypatch,
+        tmp_path,
+        state,
+        f"f\n{missing}\n{tmp_path}\n{good}\n\ny\nq\n",
+    )
+
+    text = said(output)
+    assert "Attachment not found" in text
+    assert "Attachment is not a file" in text
+    assert text.count(ASK) == 4
+    assert "attachment: good.txt" in sent(state)
+    assert "nope.txt" not in sent(state)
+
+
+@pytest.mark.parametrize("keys", ["r\n\n", "f\n"])
+def test_leaving_the_attach_prompt_returns_to_the_menu(
+    keys: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+
+    output = run(monkeypatch, tmp_path, state, keys)
+
+    assert ASK in said(output)
+    assert "Stopped." in said(output)
+    assert log(state, "--- editor opened", "mark_seen", "--- sent") == []

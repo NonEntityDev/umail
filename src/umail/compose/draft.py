@@ -136,7 +136,7 @@ def parse(text: str) -> Draft:
         cc=tuple(split_addresses(_strings(properties, "cc"))),
         bcc=tuple(split_addresses(_strings(properties, "bcc"))),
         subject=_subject(properties.get("subject")),
-        attach=tuple(_attachment(a) for a in _strings(properties, "attach")),
+        attach=tuple(check_attachment(a) for a in _strings(properties, "attach")),
         body=body + "\n" if body else "",
     )
 
@@ -165,7 +165,8 @@ def _subject(value: object) -> str:
     return " ".join(text.split())
 
 
-def _attachment(value: str) -> Path:
+def check_attachment(value: str) -> Path:
+    """The file at ``value``; raises DraftError if it cannot be attached."""
     path = Path(value.strip()).expanduser()
     if not path.exists():
         raise DraftError(f"Attachment not found: {value}")

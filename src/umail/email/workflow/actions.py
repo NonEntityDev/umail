@@ -6,15 +6,17 @@ moves on to the next one. A failure is raised as a :class:`MailboxError`.
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 from umail.boundary import show_error
-from umail.compose.draft import Draft
-from umail.email.compose_flow import Outcome
+from umail.compose.draft import Draft, DraftError, check_attachment
+from umail.email.compose_flow import Outcome, with_options
 from umail.email.forward_flow import send_forward
 from umail.email.reply_flow import send_reply
 from umail.errors import MailboxError, Refused
 from umail.models import MessageSummary
-from umail.prompts import ask
+from umail.prompts import ask, ask_path
+from umail.render.markdown import format_size
 from umail.services.container import Services
 from umail.services.folders import match_folders
 from umail.views import messages as view
@@ -106,6 +108,12 @@ def reply(session: Session, message: MessageSummary) -> bool:
         initial = _sender_or_all(to_sender, to_all)
     if initial is None:
         return False
+    files = _ask_attachments()
+    if files is None:
+        return False
+    initial = with_options(
+        initial, to=None, cc=None, bcc=None, subject="", attach=files
+    )
     outcome = send_reply(session.services, session.folder, uid, initial)
     return _after_writing(session, uid, outcome)
 
@@ -126,8 +134,37 @@ def forward(session: Session, message: MessageSummary) -> bool:
     preparation = session.services.outbox.prepare_forward(
         session.folder, message.uid, as_attachment=False, keep_attachments=True
     )
-    outcome = send_forward(session.services, preparation)
+    files = _ask_attachments()
+    if files is None:
+        return False
+    outcome = send_forward(session.services, preparation, attach=files)
     return _after_writing(session, message.uid, outcome)
+
+
+def _ask_attachments() -> list[Path] | None:
+    """The files to attach, typed one per line; ``None`` to go back."""
+    files: list[Path] = []
+    while True:
+        typed = ask_path("Attach file (Enter to continue):")
+        if typed is None:
+            return None
+        if not typed:
+            return files
+        try:
+            path = check_attachment(_unquoted(typed))
+        except DraftError as e:
+            workflow_view.show_attachment_refused(str(e))
+            continue
+        files.append(path)
+        workflow_view.show_attached(path.name, format_size(path.stat().st_size))
+
+
+def _unquoted(typed: str) -> str:
+    """``typed`` without the quotes a terminal puts around a dropped file."""
+    for quote in ("'", '"'):
+        if len(typed) > 1 and typed.startswith(quote) and typed.endswith(quote):
+            return typed[1:-1]
+    return typed
 
 
 def _after_writing(session: Session, uid: int, outcome: Outcome) -> bool:

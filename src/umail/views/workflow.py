@@ -43,6 +43,14 @@ def show_no_match(typed: str) -> None:
     out.print(f"No folder matches {typed}.", markup=False, soft_wrap=True)
 
 
+def show_attached(name: str, size: str) -> None:
+    out.print(f"  Added {_plain(name)} ({size})", markup=False, soft_wrap=True)
+
+
+def show_attachment_refused(reason: str) -> None:
+    out.print(f"  {reason}", markup=False, soft_wrap=True)
+
+
 def show_no_unread(folder: str) -> None:
     out.print(f"No unread messages in {folder}.", markup=False, soft_wrap=True)
 
