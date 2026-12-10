@@ -9,7 +9,7 @@ from collections.abc import Hashable
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import cast, override
+from typing import TextIO, cast, override
 
 import yaml
 
@@ -169,6 +169,13 @@ class _UniqueKeyLoader(yaml.SafeLoader):
         return super().construct_mapping(node, deep=deep)
 
 
+def _read_yaml(stream: TextIO) -> object:
+    # Safe: _UniqueKeyLoader is a SafeLoader.
+    # The nosec marker is last: bandit reads everything that follows it.
+    loaded: object = yaml.load(stream, Loader=_UniqueKeyLoader)  # pyright: ignore[reportAny]  # noqa: S506  # nosec B506
+    return loaded
+
+
 def _is_old_layout(root: dict[object, object]) -> bool:
     """Whether ``imap``/``smtp`` are at the top level, as before mailboxes."""
     for section in _SECTIONS:
@@ -208,7 +215,7 @@ def load_config(path: Path | None = None, mailbox: str | None = None) -> Config:
     try:
         _check_file_safety(path)
         with path.open(encoding="utf-8") as f:
-            raw = cast(object, yaml.load(f, Loader=_UniqueKeyLoader))  # noqa: S506  # nosec B506
+            raw = _read_yaml(f)
     except FileNotFoundError:
         raise ConfigError(f"Configuration file not found: {path}") from None
     except OSError as e:

@@ -1,6 +1,6 @@
 [project]
 name = "umail"
-version = "0.1.0"
+version = "0.2.0"
 description = "CLI utility to read, reply and forward emails from IMAP accounts"
 authors = [
     {name = "Andre Silva",email = "contact.nonentitydev@tutamail.com"}

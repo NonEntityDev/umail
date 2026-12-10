@@ -29,8 +29,9 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 | `umail email forward UID` | Forward a message, inline or as an attachment ([section 9](#9-forward-an-email)). |
 | `umail email new` | Write a Markdown message in `$EDITOR` and send it ([section 7](#7-write-a-new-email)). |
 
-Global option: `-c/--config PATH` (before the command) uses another settings
-file. Set `UMAIL_LOGGING_LEVEL=DEBUG` for diagnostics ([Logging](#logging)). Every
+Global options, before the command: `-c/--config PATH` uses another settings file
+and `-m/--mailbox NAME` another mailbox than the first one in it
+([More than one mailbox](#more-than-one-mailbox)). Set `UMAIL_LOGGING_LEVEL=DEBUG` for diagnostics ([Logging](#logging)). Every
 command has `--help`.
 
 A typical session:
@@ -61,10 +62,10 @@ Requires Python 3.14 or newer. The command you type is just `umail`.
 it in its own environment and puts `umail` in `~/.local/bin`:
 
 ```sh
-# from a GitHub release (replace 0.1.1 by the version you want)
-pipx install https://github.com/NonEntityDev/umail/releases/download/v0.1.1/umail-0.1.1-py3-none-any.whl
+# from a GitHub release (replace 0.2.0 by the version you want)
+pipx install https://github.com/NonEntityDev/umail/releases/download/v0.2.0/umail-0.2.0-py3-none-any.whl
 pipx install .                           # or from a clone of the repository
-pipx install dist/umail-0.1.0-py3-none-any.whl   # or from a wheel you built
+pipx install dist/umail-0.2.0-py3-none-any.whl   # or from a wheel you built
 umail --help
 ```
 
@@ -80,7 +81,7 @@ gh release download --repo NonEntityDev/umail --pattern '*.whl' --dir /tmp/umail
 pipx install /tmp/umail/umail-*.whl
 ```
 
-Installing from the source with `pipx install git+https://github.com/NonEntityDev/umail.git@v0.1.1`
+Installing from the source with `pipx install git+https://github.com/NonEntityDev/umail.git@v0.2.0`
 also works, but the version it reports is the one in `pyproject.toml`, not the
 release number.
 
@@ -114,26 +115,28 @@ values. The file is created with mode `0600`.
 - To write somewhere else, pass a path: `umail config init ~/mail/umail.yaml`.
 - An existing file is never overwritten unless you pass `--force`.
 
-Then edit the file. It has one section for IMAP and one for SMTP:
+Then edit the file. It holds one entry per mailbox, named as you like (the
+template calls it `mailbox`), and each has one section for IMAP and one for SMTP:
 
 ```yaml
-imap:
-  host: imap.example.com
-  port: 993
-  username: you@example.com
-  password_command: gpg -qd ~/.umail.imap.gpg
-  security: ssl            # none | ssl | starttls
-  name: Your Name
-  email: you@example.com
+mailbox:
+  imap:
+    host: imap.example.com
+    port: 993
+    username: you@example.com
+    password_command: gpg -qd ~/.umail.imap.gpg
+    security: ssl            # none | ssl | starttls
+    name: Your Name
+    email: you@example.com
 
-smtp:
-  host: smtp.example.com
-  port: 587
-  username: you@example.com
-  password_command: gpg -qd ~/.umail.smtp.gpg
-  security: starttls
-  name: Your Name
-  email: you@example.com
+  smtp:
+    host: smtp.example.com
+    port: 587
+    username: you@example.com
+    password_command: gpg -qd ~/.umail.smtp.gpg
+    security: starttls
+    name: Your Name
+    email: you@example.com
 ```
 
 | Key | Meaning |
@@ -146,7 +149,8 @@ smtp:
 
 There is deliberately no plain-text `password` field.
 
-Replace every placeholder (`Your Name`, `you@example.com`) in **both** sections.
+Replace every placeholder (`Your Name`, `you@example.com`) in **both** sections of
+each mailbox.
 In particular `smtp.name` and `smtp.email` are the sender of the messages you
 write; `umail email new` refuses to run while `smtp.email` is still
 `you@example.com`.
@@ -160,6 +164,78 @@ umail -c ~/mail/umail.yaml folder list
 `umail` refuses to read a configuration file that is owned by another user or
 is writable by group or others, because the file names a command that gets
 executed. If it complains, run `chmod 600 ~/.umail.yaml`.
+
+### More than one mailbox
+
+Add an entry per mailbox. **The first one in the file is the default**: it is used
+when you do not say which one you want.
+
+```yaml
+protonmail:
+  imap:
+    host: 127.0.0.1
+    port: 1143
+    username: you@proton.me
+    password_command: gpg -qd ~/.umail.proton.gpg
+    security: starttls
+    name: Your Name
+    email: you@proton.me
+  smtp:
+    host: 127.0.0.1
+    port: 1025
+    username: you@proton.me
+    password_command: gpg -qd ~/.umail.proton.gpg
+    security: starttls
+    name: Your Name
+    email: you@proton.me
+
+work:
+  imap:
+    host: imap.work.example.com
+    port: 993
+    username: you@work.example.com
+    password_command: gpg -qd ~/.umail.work.gpg
+    security: ssl
+    name: Your Name
+    email: you@work.example.com
+  smtp:
+    host: smtp.work.example.com
+    port: 587
+    username: you@work.example.com
+    password_command: gpg -qd ~/.umail.work.gpg
+    security: starttls
+    name: Your Name
+    email: you@work.example.com
+```
+
+```sh
+umail email list                   # protonmail, the first one
+umail --mailbox work email list    # work
+umail -m work folder list          # the same, short form
+```
+
+- `--mailbox/-m` goes **before** the command, like `--config`.
+- Every `email`, `folder` and `attachment` command starts by saying which mailbox
+  it uses (`Using mailbox work.`). With `--output uid` that line goes to stderr.
+- UIDs belong to one mailbox. In a pipe, give **both** commands the same `-m`,
+  otherwise the second one acts on your default mailbox:
+  `umail -m work email list --output uid | xargs umail -m work email delete --force`
+- Every mailbox in the file is checked, so a mistake in one stops all commands.
+  A name that YAML does not read as text (`2024`, `on`) must be quoted, and a name
+  cannot be used twice.
+
+### Upgrading from 0.1
+
+The old file, with `imap:` and `smtp:` at the top level, is refused. Put the two
+blocks under a mailbox name, indented one level more:
+
+```yaml
+mailbox:        # any name you like
+  imap:
+    ...         # your old imap block
+  smtp:
+    ...         # your old smtp block
+```
 
 ## 2. Encrypt your password with GPG
 
@@ -229,6 +305,7 @@ flags, followed by how many were found. Folder names are decoded, so
 `Entrada &AOc-&APU-es` shows as `Entrada ções`.
 
 ```
+Using mailbox mailbox.
 Folder         Flags
 ─────────────────────────────
 Entrada ções
@@ -256,6 +333,7 @@ umail folder create "Contas/Faturação"   # accents are fine
 ```
 
 ```
+Using mailbox mailbox.
 Created folder Work/Clients
 Created folder Work/Clients/Acme
 ```
@@ -288,6 +366,7 @@ umail folder delete Folders/Old --force   # no question
 ```
 
 ```
+Using mailbox mailbox.
 Folder:   Folders/Receipts
 Messages: 42
 These messages will be deleted permanently (they do not go to Trash).
@@ -322,6 +401,7 @@ umail folder rename Work/Clients Archive/2026/Clients
 ```
 
 ```
+Using mailbox mailbox.
 Renamed folder Work/Clients to Archive/Clients (with 2 subfolders).
 ```
 
@@ -408,6 +488,7 @@ table, newest
 message first:
 
 ```
+Using mailbox mailbox.
 Listing emails on INBOX with status unread...
 
 UID   Message
@@ -466,6 +547,7 @@ umail email search attachment:pdf --folder Work
 them in the same table as `email list`, newest first:
 
 ```
+Using mailbox mailbox.
 Searching up to 10 emails on All Mail for "from:andre"...
 
 UID   Message
@@ -571,6 +653,7 @@ message in the same table as `email list`, and then asks **once** for
 confirmation, defaulting to "no":
 
 ```
+Using mailbox mailbox.
 Deleting emails from INBOX...
 
 UID   Message
@@ -625,6 +708,7 @@ umail email move 123 Archive --folder Work    # from another folder
 ```
 
 ```
+Using mailbox mailbox.
 Moved message 123 from INBOX to Folders/Receipts.
 Moved 3 messages (123, 124, 130) from INBOX to Folders/Receipts.
 ```
@@ -785,6 +869,7 @@ Write the **message** here in Markdown.
   cancels.
 
   ```
+  Using mailbox mailbox.
   Sending email. Please review and confirm.
 
   Field        Value
@@ -825,6 +910,7 @@ Shows a table without borders, in the order the attachments appear in the messag
 `#` is the attachment number:
 
 ```
+Using mailbox mailbox.
 # Name                Size  Type
 1 Budget 2027.pdf  19.5 KB  application/pdf
 2 photos.zip        2.9 MB  application/zip
@@ -1026,12 +1112,12 @@ poetry build
 
 ```sh
 python3 -m venv /tmp/umail-try
-/tmp/umail-try/bin/pip install dist/umail-0.1.0-py3-none-any.whl
+/tmp/umail-try/bin/pip install dist/umail-0.2.0-py3-none-any.whl
 /tmp/umail-try/bin/umail --help
 ```
 
 The same wheel can be installed for everyday use with
-`pipx install dist/umail-0.1.0-py3-none-any.whl`, which puts `umail` on your
+`pipx install dist/umail-0.2.0-py3-none-any.whl`, which puts `umail` on your
 `PATH` (create the settings file with `umail config init`, as in section 1).
 
 ## Development
