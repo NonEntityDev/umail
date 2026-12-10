@@ -23,9 +23,20 @@ from umail.render.markdown import part_text
 _WORDING = re.compile(
     r"unsubscri|opt[\s_-]?out|descadastr"
     + r"|(cancelar|anular|remover)\b.{0,30}?(subscri|inscri|assinatura)"
-    + r"|n[ãa]o (quer|quero|deseja|desejo) (mais )?receber",
+    + r"|n[ãa]o (mais )?(quer|quero|queira|quiser|deseja|desejo|deseje|desejar)"
+    + r" (mais )?receber"
+    + r"|deixar de receber|sair da lista|remover\b.{0,30}?lista"
+    + r"|no longer (wish|want) to receive|stop receiving",
     re.IGNORECASE,
 )
+# A link that says it is for something else.
+_OTHER = re.compile(
+    r"prefer|privacy|privacidade|view (it )?(online|in)|browser|navegador"
+    + r"|terms|termos",
+    re.IGNORECASE,
+)
+_PURPOSE = re.compile(r"\s*(to|para)\b", re.IGNORECASE)
+_SEPARATOR = re.compile(r"[|•]")
 _ADDRESS_WORDING = re.compile(r"unsubscri|opt[_-]?out|descadastr", re.IGNORECASE)
 _BRACKETED = re.compile(r"<([^<>]*)>")
 _PLAIN_URL = re.compile(r"(?:https?://|mailto:)[^\s<>\"]+", re.IGNORECASE)
@@ -106,51 +117,73 @@ def _html_link(html: str) -> str | None:
     return best[1] if best else None
 
 
-def _score(anchor: Tag, url: str) -> int:
+def _label(anchor: Tag) -> str:
     labels = [anchor.get_text(" "), str(anchor.get("title") or "")]
     labels.append(str(anchor.get("aria-label") or ""))
     labels += [str(img.get("alt") or "") for img in anchor.find_all("img")]
-    label = " ".join(" ".join(labels).split())
+    return " ".join(" ".join(labels).split())
+
+
+def _score(anchor: Tag, url: str) -> int:
+    label = _label(anchor)
     if _WORDING.search(label):
         return _IN_LABEL
-    if _WORDING.search(_sentence(anchor, label)):
+    if not _OTHER.search(label) and _WORDING.search(_sentence(anchor, label)):
         return _NEAR
     return _IN_ADDRESS if _ADDRESS_WORDING.search(url) else 0
 
 
 def _sentence(anchor: Tag, label: str) -> str:
-    """The sentence the link is in, without reaching into other links."""
-    node = anchor
-    while (
-        node.parent is not None
-        and node.parent.name in _INLINE
-        and not _beside(node, forward=False).strip()
-        and not _beside(node, forward=True).strip()
-    ):
-        node = node.parent
-    before = _SENTENCE_END.split(_beside(node, forward=False))[-1]
-    after = _SENTENCE_END.split(_beside(node, forward=True))[0]
+    """The sentence the link is in, without reaching into other links.
+
+    When the link is followed by its purpose ("here to ..."), the text before it
+    belongs to something else and is left out.
+    """
+    after = _SENTENCE_END.split(_beside(anchor, forward=True))[0]
+    before = ""
+    if not _PURPOSE.match(after):
+        before = _SENTENCE_END.split(_beside(anchor, forward=False))[-1]
     return " ".join(f"{before} {label} {after}".split())
 
 
-def _beside(node: Tag, *, forward: bool) -> str:
-    """The text of the siblings on one side, up to the nearest other link."""
-    siblings = node.next_siblings if forward else node.previous_siblings
+def _beside(anchor: Tag, *, forward: bool) -> str:
+    """The text on one side of the link, as far as the sentence or another link.
+
+    Inline elements around the link are stepped out of.
+    """
+    node = anchor
     texts: list[str] = []
-    for sibling in siblings:
-        if _is_link(sibling):
-            break
-        if isinstance(sibling, Tag):
-            texts.append(sibling.get_text(" "))
-        elif type(sibling) is NavigableString:  # not a comment
-            texts.append(str(sibling))
-    if not forward:
-        texts.reverse()
-    return " ".join(texts)
+    while True:
+        for sibling in node.next_siblings if forward else node.previous_siblings:
+            if _is_barrier(sibling):
+                return _join(texts, forward=forward)
+            if isinstance(sibling, Tag):
+                texts.append(sibling.get_text(" "))
+            elif type(sibling) is NavigableString:  # not a comment
+                texts.append(str(sibling))
+            if texts and _SENTENCE_END.search(texts[-1]):
+                return _join(texts, forward=forward)
+        if node.parent is None or node.parent.name not in _INLINE:
+            return _join(texts, forward=forward)
+        node = node.parent
 
 
-def _is_link(node: PageElement) -> bool:
-    return isinstance(node, Tag) and (node.name == "a" or node.find("a") is not None)
+def _join(texts: list[str], *, forward: bool) -> str:
+    """``texts`` were collected walking away from the link."""
+    return " ".join(texts if forward else reversed(texts))
+
+
+def _is_barrier(node: PageElement) -> bool:
+    """A link (or something holding one) that may be what the text is about.
+
+    Links that say they are for something else do not count.
+    """
+    if not isinstance(node, Tag):
+        return False
+    found = [node] if node.name == "a" else node.find_all("a")
+    return any(
+        _WORDING.search(label := _label(a)) or not _OTHER.search(label) for a in found
+    )
 
 
 def _plain_link(text: str) -> str | None:
@@ -159,11 +192,20 @@ def _plain_link(text: str) -> str | None:
     for line in text.splitlines():
         if not line.strip():
             continue
-        for match in cast(list[str], _PLAIN_URL.findall(line)):
-            url = match.rstrip(".,;:)]")
+        matches = list(_PLAIN_URL.finditer(line))
+        start = 0
+        for match in matches:
+            url = match.group().rstrip(".,;:)]")
+            # With several addresses, each has the words since the one before.
+            wording = _PLAIN_URL.sub("", line)
+            if len(matches) > 1:
+                wording = _SEPARATOR.split(line[start : match.start()].rstrip(" |•"))[
+                    -1
+                ]
+            start = match.end()
             if not _usable(url):
                 continue
-            if _WORDING.search(_PLAIN_URL.sub("", line)):
+            if _WORDING.search(wording):
                 score = _IN_LABEL
             elif not _PLAIN_URL.search(previous) and _WORDING.search(previous):
                 score = _NEAR

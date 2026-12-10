@@ -126,3 +126,38 @@ def test_control_characters_are_removed_from_sender_and_subject() -> None:
 )
 def test_a_broken_message_has_no_links(raw: bytes) -> None:
     assert links(raw) == ()
+
+
+U = '<a href="https://x.com/z">'
+P = '<a href="https://x.com/prefs">'
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"<p>Click {U}here</a> to unsubscribe or {P}here</a> "
+        + "to update your preferences.</p>",
+        f"<p>To unsubscribe or {P}manage preferences</a>, {U}click here</a></p>",
+        f"<p>To unsubscribe <strong>click {U}here</a></strong>.</p>",
+        f"<p>Caso não queira mais receber, {U}clique aqui</a>.</p>",
+        f"<p>Se não quiser mais receber, {U}clique aqui</a>.</p>",
+        f"<p>Para deixar de receber, {U}clique aqui</a>.</p>",
+        f"{U}Sair da lista</a>",
+        f"{U}Remover meu e-mail da lista</a>",
+        f"<p>If you no longer wish to receive these, {U}click here</a>.</p>",
+        f"<p>To stop receiving these, {U}click here</a>.</p>",
+    ],
+)
+def test_common_footers_give_the_unsubscribe_link(body: str) -> None:
+    assert links(message(body=body)) == ("https://x.com/z",)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Unsubscribe: https://x.com/z | View online: https://x.com/web",
+        "View online: https://x.com/web | Unsubscribe: https://x.com/z",
+    ],
+)
+def test_each_address_on_a_line_has_its_own_wording(body: str) -> None:
+    assert links(message(body=body, kind="plain")) == ("https://x.com/z",)
