@@ -1,5 +1,5 @@
 import imaplib
-from datetime import date, datetime, timedelta
+from datetime import datetime
 from io import StringIO
 from pathlib import Path
 from typing import cast, final
@@ -15,7 +15,7 @@ from umail.email.search import command as search_command
 from umail.email.search.command import format_message, row_style
 from umail.imap import client, messages
 from umail.imap.client import ImapError
-from umail.imap.messages import Message
+from umail.imap.messages import Message, Status
 
 runner = CliRunner()
 
@@ -32,7 +32,7 @@ class FakeConn:
 @final
 class Recorder:
     def __init__(self) -> None:
-        self.args: list[tuple[str, date, bool]] = []
+        self.args: list[tuple[str, Status]] = []
         self.conn = FakeConn()
 
 
@@ -44,9 +44,9 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
         return cast(imaplib.IMAP4, cast(object, rec.conn))
 
     def fake_search(
-        _conn: imaplib.IMAP4, folder: str, since: date, *, unread_only: bool = False
+        _conn: imaplib.IMAP4, folder: str, status: Status = Status.UNREAD
     ) -> list[Message]:
-        rec.args.append((folder, since, unread_only))
+        rec.args.append((folder, status))
         return [
             Message(
                 12,
@@ -71,23 +71,40 @@ def run(tmp_path: Path, *args: str) -> tuple[int, str]:
     return result.exit_code, result.output
 
 
-def test_defaults_are_inbox_and_yesterday(tmp_path: Path, recorder: Recorder) -> None:
+def test_defaults_are_inbox_and_unread(tmp_path: Path, recorder: Recorder) -> None:
     code, _ = run(tmp_path)
 
     assert code == 0
-    assert recorder.args == [("INBOX", date.today() - timedelta(days=1), False)]
+    assert recorder.args == [("INBOX", Status.UNREAD)]
     assert recorder.conn.logged_out
 
 
-def test_options_are_passed_through(tmp_path: Path, recorder: Recorder) -> None:
-    code, _ = run(tmp_path, "--folder", "Work", "--after", "2026-03-05")
+@pytest.mark.parametrize(
+    ("option", "status"),
+    [
+        ("read", Status.READ),
+        ("unread", Status.UNREAD),
+        ("all", Status.ALL),
+    ],
+)
+def test_options_are_passed_through(
+    tmp_path: Path, recorder: Recorder, option: str, status: Status
+) -> None:
+    code, _ = run(tmp_path, "--folder", "Work", "--status", option)
 
     assert code == 0
-    assert recorder.args == [("Work", date(2026, 3, 5), False)]
+    assert recorder.args == [("Work", status)]
 
 
-def test_invalid_date_is_a_usage_error(tmp_path: Path, recorder: Recorder) -> None:
-    code, _ = run(tmp_path, "--after", "yesterday")
+def test_invalid_status_is_a_usage_error(tmp_path: Path, recorder: Recorder) -> None:
+    code, _ = run(tmp_path, "--status", "unseen")
+
+    assert code == 2
+    assert recorder.args == []
+
+
+def test_after_option_no_longer_exists(tmp_path: Path, recorder: Recorder) -> None:
+    code, _ = run(tmp_path, "--after", "2026-12-01")
 
     assert code == 2
     assert recorder.args == []
@@ -98,7 +115,7 @@ def test_no_messages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         return cast(imaplib.IMAP4, cast(object, FakeConn()))
 
     def empty(
-        _conn: imaplib.IMAP4, _folder: str, _since: date, **_options: bool
+        _conn: imaplib.IMAP4, _folder: str, _status: Status = Status.UNREAD
     ) -> list[Message]:
         return []
 
@@ -118,7 +135,7 @@ def test_imap_error_is_a_clean_error(
         return cast(imaplib.IMAP4, cast(object, FakeConn()))
 
     def boom(
-        _conn: imaplib.IMAP4, folder: str, _since: date, **_options: bool
+        _conn: imaplib.IMAP4, folder: str, _status: Status = Status.UNREAD
     ) -> list[Message]:
         raise ImapError(f"Cannot open folder {folder!r}: nope")
 
@@ -130,13 +147,6 @@ def test_imap_error_is_a_clean_error(
     assert code == 1
     assert "Cannot open folder 'Nope'" in output
     assert "Traceback" not in output
-
-
-def test_unread_option_is_passed_through(tmp_path: Path, recorder: Recorder) -> None:
-    code, _ = run(tmp_path, "--unread")
-
-    assert code == 0
-    assert recorder.args[0][2] is True
 
 
 def test_row_style_is_green_for_unread_and_gray_for_read() -> None:

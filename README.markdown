@@ -3,7 +3,7 @@
 A simple CLI utility to read, reply and forward emails from IMAP accounts.
 
 > Status: early development. Today it can create its configuration file, list
-> the folders of an IMAP account and search a folder for recent emails.
+> the folders of an IMAP account and list the emails of a folder.
 
 ## Install
 
@@ -144,16 +144,18 @@ shown as a single `Error: ...` line with exit code 1.
 ## 4. Search emails
 
 ```sh
-poetry run python -m umail email search                          # INBOX, since yesterday
-poetry run python -m umail email search --folder "Work" --after 2026-12-01
-poetry run python -m umail email search --unread                 # only unread messages
+poetry run python -m umail email search                      # unread messages in INBOX
+poetry run python -m umail email search --status all         # every message
+poetry run python -m umail email search --folder "Work" --status read
 ```
 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `-f/--folder` | `INBOX` | Folder to search. Use the names shown by `folder list`. |
-| `-a/--after` | yesterday | Only messages received **on or after** this date (`YYYY-MM-DD`). |
-| `-u/--unread` | off | Only unread messages (those without the IMAP `\Seen` flag). |
+| `-s/--status` | `unread` | `unread`, `read` or `all`, according to the IMAP `\Seen` flag. |
+
+There is no date filter: the command lists every message with the chosen
+status, so `--status all` on a large folder can take a while.
 
 Each message is printed as a block, oldest first, separated by `---`:
 
@@ -180,9 +182,7 @@ Received: 2026-12-09 09:42
 Unread messages are shown in **green** and read messages in gray; the `---`
 separators are always gray. When the output is piped or redirected the colours are dropped.
 
-The date filter works on whole days, because that is what IMAP supports, and the
-day boundaries are the server's. The folder is opened read-only, so searching
-never marks anything as read.
+The folder is opened read-only, so searching never marks anything as read.
 
 **Message ids.** The `UID` is the identifier to use for a message: it is unique
 inside a folder and is not reused, unlike the sequence number, which shifts when

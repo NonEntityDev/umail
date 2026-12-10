@@ -6,10 +6,11 @@ import re
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import datetime
 from email import policy
 from email.parser import BytesParser
 from email.utils import parseaddr
+from enum import StrEnum
 from typing import cast
 
 from umail.imap.client import ImapError, as_text, quote_mailbox
@@ -17,8 +18,6 @@ from umail.imap.client import ImapError, as_text, quote_mailbox
 logger = logging.getLogger(__name__)
 
 FETCH_CHUNK_SIZE = 200
-MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
-           "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")  # fmt: skip
 _UID_RE = re.compile(rb"\bUID (\d+)")
 _FLAGS_RE = re.compile(rb"\bFLAGS \(([^)]*)\)")
 
@@ -34,17 +33,25 @@ class Message:
     unread: bool = False
 
 
-def imap_date(day: date) -> str:
-    """Format a date for IMAP ``SINCE`` (always English month names)."""
-    return f"{day.day:02d}-{MONTHS[day.month - 1]}-{day.year}"
+class Status(StrEnum):
+    """Which messages to list, by their ``\\Seen`` flag."""
+
+    READ = "read"
+    UNREAD = "unread"
+    ALL = "all"
+
+
+_STATUS_CRITERIA = {
+    Status.READ: "SEEN",
+    Status.UNREAD: "UNSEEN",
+    Status.ALL: "ALL",
+}
 
 
 def search_messages(
-    conn: imaplib.IMAP4, folder: str, since: date, *, unread_only: bool = False
+    conn: imaplib.IMAP4, folder: str, status: Status = Status.UNREAD
 ) -> list[Message]:
-    """Return the messages received on or after ``since``, oldest first.
-
-    With ``unread_only`` only messages without the ``\\Seen`` flag are returned.
+    """Return the messages of ``folder`` with the given status, oldest first.
 
     The folder is opened read-only, so nothing is marked as read.
     """
@@ -53,15 +60,12 @@ def search_messages(
         detail = as_text(data[0]) if data and data[0] else "unknown error"
         raise ImapError(f"Cannot open folder {folder!r}: {detail}")
 
-    criteria = ["SINCE", imap_date(since)]
-    if unread_only:
-        criteria.insert(0, "UNSEEN")
-    typ, data = conn.uid("SEARCH", *criteria)
+    typ, data = conn.uid("SEARCH", _STATUS_CRITERIA[status])
     if typ != "OK":
         raise ImapError("Search failed")
     first = data[0] if data else None
     uids = [int(u) for u in as_text(cast(object, first)).split()] if first else []
-    logger.debug("Found %d messages in %r since %s", len(uids), folder, since)
+    logger.debug("Found %d %s messages in %r", len(uids), status, folder)
 
     messages: list[Message] = []
     for start in range(0, len(uids), FETCH_CHUNK_SIZE):

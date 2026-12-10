@@ -2,7 +2,7 @@ import imaplib
 import os
 import time
 from collections.abc import Iterator
-from datetime import date, datetime
+from datetime import datetime
 from typing import cast, final
 
 import pytest
@@ -11,7 +11,7 @@ from umail.imap.client import ImapError
 from umail.imap.messages import (
     FETCH_CHUNK_SIZE,
     Message,
-    imap_date,
+    Status,
     parse_header,
     search_messages,
 )
@@ -83,11 +83,6 @@ def conn_of(fake: FakeConn) -> imaplib.IMAP4:
     return cast(imaplib.IMAP4, cast(object, fake))
 
 
-def test_imap_date_uses_english_months() -> None:
-    assert imap_date(date(2026, 3, 5)) == "05-Mar-2026"
-    assert imap_date(date(2026, 12, 31)) == "31-Dec-2026"
-
-
 def test_parse_header_decodes_subject_and_returns_the_address() -> None:
     raw = (
         b"Subject: =?UTF-8?Q?Caf=C3=A9_menu?=\r\n   today\r\n"
@@ -117,14 +112,14 @@ def test_search_returns_sorted_summaries_and_opens_read_only() -> None:
         ),
     }
 
-    result = search_messages(conn_of(fake), "Entrada ções", date(2026, 12, 8))
+    result = search_messages(conn_of(fake), "Entrada ções")
 
     assert result == [
         Message(5, datetime(2026, 12, 8, 9, 5), "Older", "a@x.com"),
         Message(7, datetime(2026, 12, 9, 17, 30), "Newer", "b@x.com"),
     ]
     assert fake.calls[0] == ("select", '"Entrada &AOcA9Q-es"', True)
-    assert fake.calls[1] == ("SEARCH", "SINCE", "08-Dec-2026")
+    assert fake.calls[1] == ("SEARCH", "UNSEEN")
     assert "BODY.PEEK" in str(fake.calls[2][2])
 
 
@@ -140,7 +135,7 @@ def test_search_finds_uid_after_the_header_literal() -> None:
         )
     }
 
-    result = search_messages(conn_of(fake), "INBOX", date(2026, 12, 9))
+    result = search_messages(conn_of(fake), "INBOX")
 
     assert result == [
         Message(48, datetime(2026, 12, 9, 21, 11, 25), "Late uid", "a@x.com")
@@ -159,7 +154,7 @@ def test_unread_flag_comes_from_the_seen_flag() -> None:
         3: entry(3, stamp, header, flags="\\Flagged"),
     }
 
-    result = search_messages(conn_of(fake), "INBOX", date(2026, 12, 9))
+    result = search_messages(conn_of(fake), "INBOX")
 
     assert {m.uid: m.unread for m in result} == {1: False, 2: True, 3: True}
 
@@ -174,18 +169,35 @@ def test_flags_can_come_after_the_header_literal() -> None:
         )
     }
 
-    result = search_messages(conn_of(fake), "INBOX", date(2026, 12, 9))
+    result = search_messages(conn_of(fake), "INBOX")
 
     assert result[0].unread is True
 
 
 @pytest.mark.usefixtures("utc")
-def test_unread_only_adds_unseen_to_the_search() -> None:
+@pytest.mark.parametrize(
+    ("status", "criteria"),
+    [
+        (Status.UNREAD, "UNSEEN"),
+        (Status.READ, "SEEN"),
+        (Status.ALL, "ALL"),
+    ],
+)
+def test_status_selects_the_search_criteria(status: Status, criteria: str) -> None:
     fake = FakeConn([])
 
-    search_messages(conn_of(fake), "INBOX", date(2026, 12, 9), unread_only=True)
+    search_messages(conn_of(fake), "INBOX", status)
 
-    assert fake.calls[1] == ("SEARCH", "UNSEEN", "SINCE", "09-Dec-2026")
+    assert fake.calls[1] == ("SEARCH", criteria)
+
+
+@pytest.mark.usefixtures("utc")
+def test_status_defaults_to_unread() -> None:
+    fake = FakeConn([])
+
+    search_messages(conn_of(fake), "INBOX")
+
+    assert fake.calls[1] == ("SEARCH", "UNSEEN")
 
 
 @pytest.mark.usefixtures("utc")
@@ -195,14 +207,14 @@ def test_search_requests_flags() -> None:
         1: entry(1, "09-Dec-2026 10:00:00 +0000", "Subject: s\r\nFrom: a@x.com\r\n\r\n")
     }
 
-    search_messages(conn_of(fake), "INBOX", date(2026, 12, 9))
+    search_messages(conn_of(fake), "INBOX")
 
     assert "FLAGS" in str(fake.calls[2][2])
 
 
 @pytest.mark.usefixtures("utc")
 def test_search_with_no_matches() -> None:
-    assert search_messages(conn_of(FakeConn([])), "INBOX", date(2026, 1, 1)) == []
+    assert search_messages(conn_of(FakeConn([])), "INBOX") == []
 
 
 @pytest.mark.usefixtures("utc")
@@ -214,7 +226,7 @@ def test_search_fetches_in_chunks() -> None:
         for u in uids
     }
 
-    result = search_messages(conn_of(fake), "INBOX", date(2026, 12, 9))
+    result = search_messages(conn_of(fake), "INBOX")
 
     assert len(result) == len(uids)
     assert [c[0] for c in fake.calls].count("FETCH") == 2
@@ -222,4 +234,4 @@ def test_search_fetches_in_chunks() -> None:
 
 def test_search_unknown_folder_is_an_error() -> None:
     with pytest.raises(ImapError, match="Cannot open folder 'Nope'"):
-        search_messages(conn_of(FakeConn([], "NO")), "Nope", date(2026, 1, 1))
+        search_messages(conn_of(FakeConn([], "NO")), "Nope")

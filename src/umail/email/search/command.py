@@ -1,6 +1,5 @@
-"""``umail email search``: list messages received since a date."""
+"""``umail email search``: list the messages of a folder."""
 
-from datetime import date, datetime, timedelta
 from typing import Annotated, cast
 
 import typer
@@ -8,9 +7,9 @@ from rich.text import Text
 
 from umail.context import AppContext
 from umail.imap import messages
+from umail.imap.messages import Status
 from umail.infra.console import out
 
-DATE_FORMAT = "%Y-%m-%d"
 DISPLAY_DATE_FORMAT = "%Y-%m-%d %H:%M"
 
 UNREAD_STYLE = "green"
@@ -46,28 +45,17 @@ def search(
     folder: Annotated[
         str, typer.Option("--folder", "-f", help="Folder to search.")
     ] = "INBOX",
-    after: Annotated[
-        datetime | None,
-        typer.Option(
-            "--after",
-            "-a",
-            formats=[DATE_FORMAT],
-            help="Only messages received on or after this date (YYYY-MM-DD).",
-            show_default="yesterday",
-        ),
-    ] = None,
-    unread: Annotated[
-        bool, typer.Option("--unread", "-u", help="Only unread messages.")
-    ] = False,
+    status: Annotated[
+        Status,
+        typer.Option("--status", "-s", help="Which messages to list."),
+    ] = Status.UNREAD,
 ) -> None:
-    """List messages in a folder received on or after a date.
+    """List the messages of a folder, oldest first.
 
     Unread messages are shown in green and read messages in gray.
     """
-    since: date = after.date() if after else date.today() - timedelta(days=1)
-
     with cast(AppContext, ctx.obj).imap_session() as conn:
-        found = messages.search_messages(conn, folder, since, unread_only=unread)
+        found = messages.search_messages(conn, folder, status)
 
     if not found:
         out.print("No messages found.")
