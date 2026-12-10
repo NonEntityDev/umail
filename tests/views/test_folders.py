@@ -33,11 +33,20 @@ def test_folders_are_listed_with_their_flags_and_counted(
     )
 
     assert content(capsys.readouterr().out) == [
-        "Folder Flags",
+        "Folders",
+        "Name Flags",
         "INBOX",
         "Sent \\Sent",
         "2 folders found.",
     ]
+
+
+def test_the_count_is_whole_when_the_table_is_narrower_than_it(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    view.show_folders([FolderInfo("A", "/", ())])
+
+    assert "1 folder found." in content(capsys.readouterr().out)
 
 
 def test_count_line_is_singular_for_one_folder() -> None:

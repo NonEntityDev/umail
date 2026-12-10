@@ -3,7 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
-_RULE_CHARACTERS = set("─━│┃┌┐└┘├┤┬┴┼═ ")
+_RULES = re.compile(r"[─━│┃┌┐└┘╭╮╰╯├┤┬┴┼═]")
 
 VALID = """\
 mailbox:
@@ -42,9 +42,10 @@ def write_config(tmp_path: Path, content: str, mode: int = 0o600) -> Path:
 def content(text: str) -> list[str]:
     """What ``text`` says, without how it is laid out.
 
-    Runs of blanks become one space, and blank lines and lines made only of rule
-    or border characters are dropped. Assert on this, not on columns, padding,
+    Rule and border characters are removed, runs of blanks become one space, and
+    blank lines are dropped. Assert on this, not on columns, padding,
     borders or spacing.
     """
-    lines = [" ".join(line.split()) for line in _ANSI.sub("", text).splitlines()]
-    return [line for line in lines if line and not set(line) <= _RULE_CHARACTERS]
+    plain = _RULES.sub(" ", _ANSI.sub("", text))
+    lines = [" ".join(line.split()) for line in plain.splitlines()]
+    return [line for line in lines if line]
