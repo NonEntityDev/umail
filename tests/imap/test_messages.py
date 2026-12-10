@@ -16,8 +16,8 @@ from umail.imap.messages import (
     fetch_raw_message,
     find_trash_folder,
     get_messages,
-    mark_answered,
     has_unsubscribe_header,
+    mark_answered,
     mark_seen,
     move_messages,
     parse_header,
@@ -211,9 +211,8 @@ def test_search_notes_which_messages_can_be_unsubscribed_from() -> None:
     found = search_messages(conn_of(fake), "INBOX")
 
     assert {m.uid: m.unsubscribable for m in found} == {1: True, 2: False}
-    assert (
-        "BODY.PEEK[HEADER.FIELDS (SUBJECT FROM LIST-UNSUBSCRIBE)]"
-        in str(fake.calls[2][2])
+    assert "BODY.PEEK[HEADER.FIELDS (SUBJECT FROM LIST-UNSUBSCRIBE)]" in str(
+        fake.calls[2][2]
     )
 
 

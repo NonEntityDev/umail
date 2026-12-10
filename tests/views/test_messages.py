@@ -35,7 +35,7 @@ def test_messages_are_listed_with_their_uid_and_summary(
     view.show_messages((ONE, TWO))
 
     assert shown(capsys) == [
-        "UID Message",
+        "UID Flags Message",
         "7 Dec, 10th of 2026 - 09:30am",
         "Hi",
         "a@x.com",
@@ -338,3 +338,13 @@ def test_deletion_plan_shows_the_same_summaries_as_a_list(
     view.show_messages((ONE, TWO))
 
     assert planned == shown(capsys)
+
+
+def test_the_flags_column_follows_the_uid_and_is_centered() -> None:
+    flagged = MessageSummary(9, WHEN, "S", "a@x.com", True, unsubscribable=True)
+
+    table = view.render_messages([flagged, ONE])
+
+    assert [c.header for c in table.columns] == ["UID", "Flags", "Message"]
+    assert table.columns[1].justify == "center"
+    assert [str(cell) for cell in table.columns[1].cells] == ["U", ""]

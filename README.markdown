@@ -491,23 +491,24 @@ message first:
 Using mailbox mailbox.
 Listing emails on INBOX with status unread...
 
-UID   Message
+UID   Flags   Message
 ───────────────────────────────────────────────────────
-123   Dec, 10th of 2026 - 12:42am
-      FWD: Take a look on that
-      andre@example.com
-      Attachments: 2 application/zip, 1 application/pdf
-      On INBOX
+123           Dec, 10th of 2026 - 12:42am
+              FWD: Take a look on that
+              andre@example.com
+              Attachments: 2 application/zip, 1 application/pdf
+              On INBOX
 
-124   Dec, 9th of 2026 - 09:42am
-      To be archived.
-      patricia@example.com
-      On INBOX
+124     U     Dec, 9th of 2026 - 09:42am
+              50% off ends tonight
+              deals@shop.example
+              On INBOX
 ```
 
 | Part | Meaning |
 | --- | --- |
 | `UID` | The message's unique id in that folder (see below). |
+| `Flags` | `U`: the message has a `List-Unsubscribe` header, so the sender offers a way to unsubscribe. Mailing lists and notifications often have it too, so it does not mean the message is marketing. The HTML body is not checked. |
 | Date | When the server received it, in your local time and a 12-hour clock: `Dec, 10th of 2026 - 12:42am`. |
 | Subject | The subject, with encoded words decoded. |
 | Sender | The sender's address. |
@@ -521,7 +522,7 @@ counts as one (`message/rfc822`). The MIME types are the ones the sender declare
 file can show up as `application/octet-stream`. The count comes from the message's MIME structure, so no
 attachment content is downloaded.
 
-**Colours.** An unread message has a white UID, a yellow date, a green subject,
+**Colours.** An unread message has a white UID and flag, a yellow date, a green subject,
 an orange sender and a purple `On` line. Everything of a read message is gray, so unread mail
 stands out. When the output is piped or redirected the colours are dropped.
 
@@ -550,7 +551,7 @@ them in the same table as `email list`, newest first:
 Using mailbox mailbox.
 Searching up to 10 emails on All Mail for "from:andre"...
 
-UID   Message
+UID   Flags   Message
 ───────────────────────────────────────────────────────
 ...
 ```

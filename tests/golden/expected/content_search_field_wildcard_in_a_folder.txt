@@ -2,7 +2,7 @@ exit: 0
 --- stdout ---
 Using mailbox mailbox.
 Searching up to 1 emails on Work for "subject:*netflix*"...
-UID Message
+UID Flags Message
 103 Dec, 10th of 2026 - 09:30am
 Newest
 a@x.com

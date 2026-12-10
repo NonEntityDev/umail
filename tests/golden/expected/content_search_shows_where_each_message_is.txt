@@ -2,12 +2,12 @@ exit: 0
 --- stdout ---
 Using mailbox mailbox.
 Searching emails on All Mail for "x"...
-UID Message
+UID Flags Message
 103 Dec, 10th of 2026 - 09:30am
 Newest
 a@x.com
 On INBOX (UID 13), Folders/Receipts (UID 7)
-102 Dec, 9th of 2026 - 06:05pm
+102 U Dec, 9th of 2026 - 06:05pm
 With files
 Bob <bob@x.com>
 Attachments: 2 application/pdf, 1 application/zip
