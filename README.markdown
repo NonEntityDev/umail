@@ -16,7 +16,7 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 | `umail folder create PATH` | Create a folder and its missing parents ([section 3](#3-list-create-rename-and-delete-folders)). |
 | `umail folder delete PATH` | Delete a folder and its messages, after confirming ([section 3](#3-list-create-rename-and-delete-folders)). |
 | `umail folder rename PATH NEW_PATH` | Rename a folder or move it to another parent, with its subfolders ([section 3](#3-list-create-rename-and-delete-folders)). |
-| `umail email search` | List messages, newest first, unread by default; filter with `--from` ([section 4](#4-search-emails)). |
+| `umail email list` | List messages, newest first, unread by default; filter with `--from` ([section 4](#4-list-emails)). |
 | `umail email move UID... FOLDER` | Move messages to another folder ([section 5](#5-delete-and-move-emails)). |
 | `umail email delete UID...` | Move messages to Trash, or `--hard` delete them ([section 5](#5-delete-and-move-emails)). |
 | `umail email read UID` | Open a message in `$EDITOR` and mark it as read ([section 6](#6-read-an-email)). |
@@ -38,8 +38,8 @@ umail folder list                  # which folders exist
 umail folder create Work/Clients   # make a new one
 umail folder rename Work/Clients Work/Customers   # change its name
 umail folder delete Work/Customers   # remove it again, after confirming
-umail email search                 # what is unread; note the UIDs
-umail email search --from claro.com.br   # only what a sender wrote
+umail email list                 # what is unread; note the UIDs
+umail email list --from claro.com.br   # only what a sender wrote
 umail email read 123               # read it (Vim: :w ~/notes/ to keep a copy)
 umail attachment list 123          # which files does it carry
 umail attachment save 123 "Budget 2027.pdf" ~/Downloads   # keep one of them
@@ -290,7 +290,7 @@ renames the folder; changing the parents moves it. Both are the same operation,
 so one command does both. The folder names are shown in purple.
 
 - The folder **keeps its messages**, and its **subfolders go with it** (the line
-  above says how many). After a move, run `umail email search --folder ...` rather
+  above says how many). After a move, run `umail email list --folder ...` rather
   than reuse UIDs you noted before: servers differ in whether they keep them.
 - **Missing parents of the new path are created**, like in `folder create`, and
   one `Created folder` line is printed for each.
@@ -308,14 +308,14 @@ so one command does both. The folder names are shown in purple.
 - There is **no confirmation**: renaming loses nothing and can be undone by
   renaming back.
 
-## 4. Search emails
+## 4. List emails
 
 ```sh
-poetry run python -m umail email search                      # unread messages in INBOX
-poetry run python -m umail email search --status all         # every message
-poetry run python -m umail email search --folder "Work" --status read
-poetry run python -m umail email search --status all --limit 20   # the 20 newest
-poetry run python -m umail email search --from claro.com.br  # only from that sender
+poetry run python -m umail email list                      # unread messages in INBOX
+poetry run python -m umail email list --status all         # every message
+poetry run python -m umail email list --folder "Work" --status read
+poetry run python -m umail email list --status all --limit 20   # the 20 newest
+poetry run python -m umail email list --from claro.com.br  # only from that sender
 ```
 
 | Option | Default | Meaning |
@@ -391,10 +391,10 @@ poetry run python -m umail email delete 123 --hard           # delete permanentl
 poetry run python -m umail email delete 123 --force          # no confirmation
 ```
 
-The arguments are the `UID`s shown by `email search`, separated by spaces, and
+The arguments are the `UID`s shown by `email list`, separated by spaces, and
 `--folder` (default `INBOX`) is the folder that holds them. The command first
 says which folder it is working on (the folder name is purple), shows every
-message in the same table as `email search`, and then asks **once** for
+message in the same table as `email list`, and then asks **once** for
 confirmation, defaulting to "no":
 
 ```
@@ -468,7 +468,7 @@ Write the UIDs first and the destination folder last.
 - Each message is copied first and removed from the source only if the copy
   worked, so a failure can leave a duplicate but never loses a message.
 - **UIDs are per folder:** after a move the messages have new UIDs in the
-  destination; use `umail email search --folder ...` to see them.
+  destination; use `umail email list --folder ...` to see them.
 
 ## 6. Read an email
 
@@ -533,7 +533,7 @@ Pat
   get bullets, links are written as `text (url)`). Nothing is downloaded from the
   web.
 - **Attachments:** listed at the end with name, MIME type and size, using the same
-  rule as `email search`. Their contents are not included.
+  rule as `email list`. Their contents are not included.
 - **Safe for a vault:** email is untrusted, so what Obsidian or its plugins could
   act on is escaped with a backslash: backticks and `~~` (code blocks such as
   Dataview JS), `<` (raw HTML and remote images), `[[ ]]` (links and embeds),
@@ -604,7 +604,7 @@ Write the **message** here in Markdown.
   opens again with your text kept and a `<!-- ERROR: ... -->` line at the top.
   Closing it without changing anything cancels.
 - When the editor closes you are asked to review the message: a table in the
-  style of `email search` lists the fields in this order (cc, bcc and attachments
+  style of `email list` lists the fields in this order (cc, bcc and attachments
   only when there are some), and you must answer `y`. The default is no, and there
   is no option to skip the question. An empty message or an unchanged note
   cancels.
@@ -656,13 +656,13 @@ Shows a table without borders, in the order the attachments appear in the messag
 3 notes.txt            2 B  text/plain
 ```
 
-- The UID is the one shown by `umail email search`; `--folder`/`-f` defaults to
+- The UID is the one shown by `umail email list`; `--folder`/`-f` defaults to
   `INBOX`.
 - Sizes are those of the decoded files (what you would get when saving them), in
   powers of 1024. To know them, the whole message is downloaded, so a message with
   large attachments takes a moment.
 - The message is not marked as read.
-- The same rule as `email search` decides what is an attachment: a part marked as
+- The same rule as `email list` decides what is an attachment: a part marked as
   an attachment, or with a file name and no disposition. Inline images are not
   listed, and an attached `.eml` counts as one attachment. A part without a name is
   shown as `(unnamed)`.

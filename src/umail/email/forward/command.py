@@ -17,7 +17,7 @@ def forward(
     ctx: typer.Context,
     uid: Annotated[
         int,
-        typer.Argument(min=1, help="UID of the message (see `umail email search`)."),
+        typer.Argument(min=1, help="UID of the message (see `umail email list`)."),
     ],
     to: Annotated[
         list[str] | None,

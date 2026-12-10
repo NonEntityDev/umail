@@ -15,7 +15,7 @@ def delete(
     ctx: typer.Context,
     uids: Annotated[
         list[int],
-        typer.Argument(min=1, help="UIDs of the messages (see `umail email search`)."),
+        typer.Argument(min=1, help="UIDs of the messages (see `umail email list`)."),
     ],
     folder: Annotated[
         str, typer.Option("--folder", "-f", help="Folder that holds the messages.")

@@ -69,7 +69,7 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
 
 def run(tmp_path: Path, *args: str) -> tuple[int, str]:
     config = write_config(tmp_path, VALID)
-    result = runner.invoke(app, ["--config", str(config), "email", "search", *args])
+    result = runner.invoke(app, ["--config", str(config), "email", "list", *args])
     return result.exit_code, result.output
 
 

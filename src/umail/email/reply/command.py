@@ -17,7 +17,7 @@ def reply(
     ctx: typer.Context,
     uid: Annotated[
         int,
-        typer.Argument(min=1, help="UID of the message (see `umail email search`)."),
+        typer.Argument(min=1, help="UID of the message (see `umail email list`)."),
     ],
     reply_all: Annotated[
         bool,

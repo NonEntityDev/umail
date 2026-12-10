@@ -14,7 +14,7 @@ def move(
     ctx: typer.Context,
     uids: Annotated[
         list[int],
-        typer.Argument(min=1, help="UIDs of the messages (see `umail email search`)."),
+        typer.Argument(min=1, help="UIDs of the messages (see `umail email list`)."),
     ],
     destination: Annotated[
         str,

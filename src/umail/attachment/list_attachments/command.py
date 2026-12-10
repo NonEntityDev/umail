@@ -14,7 +14,7 @@ def list_attachments(
     ctx: typer.Context,
     uid: Annotated[
         int,
-        typer.Argument(min=1, help="UID of the message (see `umail email search`)."),
+        typer.Argument(min=1, help="UID of the message (see `umail email list`)."),
     ],
     folder: Annotated[
         str, typer.Option("--folder", "-f", help="Folder that holds the message.")

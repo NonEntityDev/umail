@@ -234,14 +234,14 @@ SCENARIOS = [
         ("folder", "rename", "INBOX", "Mail"),
         setup=setup_rename_refused,
     ),
-    # email search
-    Scenario("search_default", ("email", "search")),
+    # email list
+    Scenario("search_default", ("email", "list")),
     Scenario(
-        "search_all_limited", ("email", "search", "--status", "all", "--limit", "2")
+        "search_all_limited", ("email", "list", "--status", "all", "--limit", "2")
     ),
-    Scenario("search_other_folder", ("email", "search", "-f", "Work")),
-    Scenario("search_from_filter", ("email", "search", "--from", "Claro.com.br")),
-    Scenario("search_none", ("email", "search"), setup=setup_no_messages),
+    Scenario("search_other_folder", ("email", "list", "-f", "Work")),
+    Scenario("search_from_filter", ("email", "list", "--from", "Claro.com.br")),
+    Scenario("search_none", ("email", "list"), setup=setup_no_messages),
     # email delete
     Scenario("delete_to_trash_confirmed", ("email", "delete", "103"), "y\n"),
     Scenario("delete_declined", ("email", "delete", "103"), "n\n"),
@@ -354,7 +354,7 @@ SCENARIOS = [
     Scenario(
         "error_password_command", ("folder", "list"), config="bad-password-command"
     ),
-    Scenario("error_connect_failure", ("email", "search"), setup=setup_connect_error),
+    Scenario("error_connect_failure", ("email", "list"), setup=setup_connect_error),
 ]
 
 

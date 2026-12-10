@@ -17,7 +17,7 @@ def save_attachment(
     ctx: typer.Context,
     uid: Annotated[
         int,
-        typer.Argument(min=1, help="UID of the message (see `umail email search`)."),
+        typer.Argument(min=1, help="UID of the message (see `umail email list`)."),
     ],
     name: Annotated[
         str, typer.Argument(help="Name of the attachment (see `attachment list`).")

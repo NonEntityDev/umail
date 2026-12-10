@@ -1,4 +1,4 @@
-"""``umail email search``: list the messages of a folder."""
+"""``umail email list``: list the messages of a folder."""
 
 from typing import Annotated, cast
 
@@ -11,7 +11,7 @@ from umail.views import messages as view
 
 
 @handled
-def search(
+def list_emails(
     ctx: typer.Context,
     folder: Annotated[
         str, typer.Option("--folder", "-f", help="Folder to search.")
@@ -53,4 +53,4 @@ def search(
 
 def register(app: typer.Typer) -> None:
     """Attach the command to ``app``."""
-    app.command("search")(search)
+    app.command("list")(list_emails)

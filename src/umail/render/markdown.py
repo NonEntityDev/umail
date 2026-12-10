@@ -106,7 +106,7 @@ def read_message(raw: bytes) -> ReadMessage:
 
 
 def list_attachments(raw: bytes) -> list[Attachment]:
-    """The attachments of a raw message (same rule as ``email search``)."""
+    """The attachments of a raw message (same rule as ``email list``)."""
     msg = BytesParser(policy=policy.default).parsebytes(raw)
     return list(_attachments(msg))
 
@@ -236,7 +236,7 @@ def _known(charset: str) -> bool:
 
 
 def _attachments(part: Message[str, str]) -> Iterator[Attachment]:
-    """Yield the attachments, using the same rule as ``email search``.
+    """Yield the attachments, using the same rule as ``email list``.
 
     A part is an attachment if its disposition is ``attachment``, or if it
     has a file name and no disposition. Inline parts are not counted, and an

@@ -75,7 +75,7 @@ def invoke(tmp_path: Path, *args: str, stdin: str = "") -> tuple[int, str, str]:
 
 
 def test_search_passes_the_options(tmp_path: Path, fake: FakeMessages) -> None:
-    code, stdout, _ = invoke(tmp_path, "search", "-f", "Work", "-s", "all", "-n", "3")
+    code, stdout, _ = invoke(tmp_path, "list", "-f", "Work", "-s", "all", "-n", "3")
 
     assert code == 0
     assert stdout.startswith("Listing emails on Work with status all...\n")
@@ -136,7 +136,7 @@ def test_move_error(tmp_path: Path, fake: FakeMessages) -> None:
 def test_search_from_filters_and_is_announced(
     tmp_path: Path, fake: FakeMessages
 ) -> None:
-    code, stdout, _ = invoke(tmp_path, "search", "--from", " Claro.com.br ")
+    code, stdout, _ = invoke(tmp_path, "list", "--from", " Claro.com.br ")
 
     assert code == 0
     assert stdout.startswith(
@@ -146,7 +146,7 @@ def test_search_from_filters_and_is_announced(
 
 
 def test_search_without_from_has_no_filter(tmp_path: Path, fake: FakeMessages) -> None:
-    code, stdout, _ = invoke(tmp_path, "search")
+    code, stdout, _ = invoke(tmp_path, "list")
 
     assert code == 0
     assert " from " not in stdout.splitlines()[0]
