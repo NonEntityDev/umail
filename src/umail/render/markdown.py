@@ -68,6 +68,35 @@ def render(raw: bytes, *, uid: int, folder: str) -> RenderedMessage:
     return RenderedMessage("".join(parts), _filename(subject, sent))
 
 
+@dataclass(frozen=True)
+class ReadMessage:
+    """The parts of a message that are needed to show or forward it."""
+
+    subject: str
+    sender: str
+    to: list[str]
+    cc: list[str]
+    date: datetime | None
+    """In local time."""
+    body: str
+    """The text body (``text/plain``, else the HTML converted to text)."""
+    attachments: list[Attachment]
+
+
+def read_message(raw: bytes) -> ReadMessage:
+    """Parse a raw RFC 822 message."""
+    msg = BytesParser(policy=policy.default).parsebytes(raw)
+    return ReadMessage(
+        subject=_header(msg, "Subject"),
+        sender=", ".join(_addresses(msg, "From")),
+        to=_addresses(msg, "To"),
+        cc=_addresses(msg, "Cc"),
+        date=_date(msg),
+        body=_body_text(msg).strip("\n"),
+        attachments=list(_attachments(msg)),
+    )
+
+
 def list_attachments(raw: bytes) -> list[Attachment]:
     """The attachments of a raw message (same rule as ``email search``)."""
     msg = BytesParser(policy=policy.default).parsebytes(raw)

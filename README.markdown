@@ -5,7 +5,7 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 > Status: early development. Today it can create its configuration file, list
 > the folders of an IMAP account, search emails, move them to Trash or delete
 > them, list their attachments, read them in your editor (as a Markdown note, ready for Obsidian) and
-> write and send new emails. Replying and forwarding are planned.
+> write, send and forward emails. Replying is planned.
 
 ## Commands at a glance
 
@@ -20,6 +20,7 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 | `umail email read UID` | Open a message in `$EDITOR` and mark it as read ([section 6](#6-read-an-email)). |
 | `umail attachment list UID` | Show the name, size and type of a message's attachments ([section 8](#8-list-and-save-attachments)). |
 | `umail attachment save UID NAME TARGET` | Save one attachment to a file ([section 8](#8-list-and-save-attachments)). |
+| `umail email forward UID` | Forward a message, inline or as an attachment ([section 9](#9-forward-an-email)). |
 | `umail email new` | Write a Markdown message in `$EDITOR` and send it ([section 7](#7-write-a-new-email)). |
 
 Global option: `-c/--config PATH` (before the command) uses another settings
@@ -39,6 +40,7 @@ umail attachment save 123 "Budget 2027.pdf" ~/Downloads   # keep one of them
 umail email move 123 Folders/Receipts   # file it away
 umail email delete 124             # move it to Trash, after confirming
 umail email new --to ana@x.com --subject "Hello"
+umail email forward 123 --to bob@x.com    # pass an email on
 ```
 
 ## Install
@@ -481,7 +483,8 @@ Write the **message** here in Markdown.
 - Attachments are file paths (`~` is expanded); they must exist and be readable.
 - The sender is the `name` and `email` of the `smtp` section.
 - The message is sent as `multipart/alternative`: your Markdown as the plain text
-  part and its HTML rendering as the second part. Raw HTML you type is shown as
+  part and its HTML rendering as the second part (a single line break in your text
+  stays a line break in the HTML). Raw HTML you type is shown as
   text, not interpreted. `Bcc` addresses are only given to the server and are
   never written in the message headers.
 - If the note has a problem (a bad address, a missing file, no `to`), the editor
@@ -556,6 +559,57 @@ already exist (`~` is expanded).
   name with no usable file name (`..`) needs a full file path as target.
 - Like `list`, it downloads the message without marking it as read.
 - Saving is only the copy: `umail` never opens or runs the file.
+
+## 9. Forward an email
+
+```sh
+poetry run python -m umail email forward 123 --to ana@x.com
+poetry run python -m umail email forward 123 --as-attachment
+poetry run python -m umail email forward 123 --folder Work --no-attachments
+```
+
+It works like `email new` (same editor, confirmation and options: `--to`, `--cc`,
+`--bcc`, `--subject`, `--attach`), but the note is prefilled from the original
+message. The recipients are left empty unless you give `--to`/`--cc`/`--bcc`:
+
+```markdown
+---
+to: []
+cc: []
+bcc: []
+subject: 'Fwd: Take a look on that'
+attach: []
+---
+
+(your comment goes here)
+
+> ---------- Forwarded message ----------
+> From: Patricia Ludwig <patricia@protonmail.com>
+> Date: 2026-12-10 00:42
+> Subject: Take a look on that
+> To: Andre <andre@example.com>
+>
+> Hi Andre, ...
+```
+
+- **Inline (default):** the original text is quoted with `>` below your comment. It
+  is the plain text of the message, or the HTML converted to text, as in `email
+  read`. The original's attachments are re-attached and shown in the confirmation
+  summary; `--no-attachments` leaves them out. You can edit or delete any of the
+  quoted text.
+- **`--as-attachment`:** the whole original is attached as `<subject>.eml`
+  (`message/rfc822`) and the body is just `See the attached message.`, which you
+  can change. The original's own attachments travel inside the `.eml`.
+- The subject is `Fwd: ` plus the original subject; an existing `Fwd:` or `Fw:` is
+  not repeated. `--subject` replaces it.
+- It is not a reply, so no `In-Reply-To` or `References` header is set, and the
+  original is not marked as read, answered or forwarded.
+- Closing the editor without changes cancels, so a forward with no recipient is not
+  sent by accident. Everything else (the error banner for bad input, the
+  confirmation that cannot be skipped, no copy in the Sent folder, the saved draft
+  after a failed send) is as in section 7. The re-attached files are not part of
+  the saved draft; run the command again to resend.
+- An attachment that cannot be decoded is skipped with a warning.
 
 ## Logging
 

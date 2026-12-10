@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from email.utils import getaddresses
 from pathlib import Path
 from typing import cast, final, override
@@ -28,6 +28,15 @@ class DraftError(Exception):
 
 
 @dataclass(frozen=True)
+class MemoryAttachment:
+    """An attachment that is not a file on disk, e.g. one of a forwarded message."""
+
+    name: str
+    mime_type: str
+    content: bytes = field(repr=False)
+
+
+@dataclass(frozen=True)
 class Draft:
     to: list[str]
     cc: list[str]
@@ -35,6 +44,8 @@ class Draft:
     subject: str
     attach: list[Path]
     body: str
+    forwarded: list[MemoryAttachment] = field(default_factory=list[MemoryAttachment])
+    """Attachments of a forwarded message; not part of the editable note."""
 
 
 def split_addresses(values: Sequence[str]) -> list[str]:

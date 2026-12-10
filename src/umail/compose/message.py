@@ -3,15 +3,18 @@
 import mimetypes
 from email import policy
 from email.message import EmailMessage
+from email.parser import BytesParser
 from email.utils import formataddr, getaddresses, localtime, make_msgid
 from typing import cast
 
 from markdown_it import MarkdownIt
 
-from umail.compose.draft import Draft
+from umail.compose.draft import Draft, MemoryAttachment
 from umail.config import ServerConfig
 
-_MARKDOWN = MarkdownIt("commonmark", {"html": False})  # raw HTML is shown as text
+_MARKDOWN = MarkdownIt(
+    "commonmark", {"html": False, "breaks": True}
+)  # raw HTML is shown as text
 
 
 def markdown_to_html(markdown: str) -> str:
@@ -37,6 +40,8 @@ def build_message(draft: Draft, sender: ServerConfig) -> EmailMessage:
     msg.set_content(draft.body)
     html = markdown_to_html(draft.body)
     msg.add_alternative(f"<html><body>\n{html}</body></html>\n", subtype="html")
+    for item in draft.forwarded:
+        _add_memory_attachment(msg, item)
     for path in draft.attach:
         content_type, encoding = mimetypes.guess_type(path.name)
         if content_type is None or encoding is not None:
@@ -46,6 +51,18 @@ def build_message(draft: Draft, sender: ServerConfig) -> EmailMessage:
             path.read_bytes(), maintype=maintype, subtype=subtype, filename=path.name
         )
     return msg
+
+
+def _add_memory_attachment(msg: EmailMessage, item: MemoryAttachment) -> None:
+    if item.mime_type == "message/rfc822":  # an attached email, kept as a message
+        inner = BytesParser(policy=policy.SMTP).parsebytes(item.content)
+        msg.add_attachment(inner, filename=item.name)
+        return
+    maintype, _, subtype = item.mime_type.partition("/")
+    msg.add_attachment(
+        item.content, maintype=maintype, subtype=subtype or "octet-stream",
+        filename=item.name,
+    )  # fmt: skip
 
 
 def envelope_recipients(draft: Draft) -> list[str]:
@@ -61,4 +78,5 @@ def envelope_recipients(draft: Draft) -> list[str]:
 
 def attachment_summary(draft: Draft) -> list[tuple[str, int]]:
     """``(file name, size in bytes)`` of each attachment."""
-    return [(path.name, path.stat().st_size) for path in draft.attach]
+    files = [(item.name, len(item.content)) for item in draft.forwarded]
+    return files + [(path.name, path.stat().st_size) for path in draft.attach]

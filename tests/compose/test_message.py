@@ -4,7 +4,7 @@ from email.parser import BytesParser
 from pathlib import Path
 from typing import cast
 
-from umail.compose.draft import Draft
+from umail.compose.draft import Draft, MemoryAttachment
 from umail.compose.message import (
     attachment_summary,
     build_message,
@@ -41,6 +41,7 @@ def make_draft(**changes: object) -> Draft:
         subject=cast(str, fields["subject"]),
         attach=cast(list[Path], fields["attach"]),
         body=cast(str, fields["body"]),
+        forwarded=cast(list[MemoryAttachment], fields.get("forwarded", [])),
     )
 
 
@@ -165,3 +166,61 @@ def test_sender_name_with_specials_is_quoted() -> None:
     assert build_message(make_draft(), sender)["From"] == (
         '"Silva, \\"Andre\\"" <andre@mail.example.org>'
     )
+
+
+def test_single_newlines_become_line_breaks_in_the_html() -> None:
+    html = markdown_to_html("line one\nline two\n\nnew paragraph")
+
+    assert "line one<br />\nline two" in html
+    assert "<p>new paragraph</p>" in html
+
+
+def test_forwarded_attachments_are_added_before_the_files() -> None:
+    draft = make_draft(
+        forwarded=[
+            MemoryAttachment("report.pdf", "application/pdf", b"%PDF-data"),
+            MemoryAttachment("blob", "application/x-unknown", b"abc"),
+        ]
+    )
+
+    msg = build_message(draft, SENDER)
+    attachments = list(msg.iter_attachments())
+
+    assert msg.get_content_type() == "multipart/mixed"
+    assert [a.get_filename() for a in attachments] == ["report.pdf", "blob"]
+    assert [a.get_content_type() for a in attachments] == [
+        "application/pdf",
+        "application/x-unknown",
+    ]
+    assert attachments[0].get_payload(decode=True) == b"%PDF-data"
+
+
+def test_forwarded_message_is_attached_as_message_rfc822() -> None:
+    original = (
+        b"From: a@x.com\r\nTo: b@x.com\r\nSubject: Original\r\n"
+        + b"Content-Type: text/plain; charset=utf-8\r\n\r\nHello \xc3\xa9\r\n"
+    )
+    draft = make_draft(
+        forwarded=[MemoryAttachment("Original.eml", "message/rfc822", original)]
+    )
+
+    msg = build_message(draft, SENDER)
+    [attached] = list(msg.iter_attachments())
+
+    assert attached.get_content_type() == "message/rfc822"
+    assert attached.get_filename() == "Original.eml"
+    inner = cast("list[EmailMessage]", attached.get_payload())[0]
+    assert inner["Subject"] == "Original"
+    text = cast(object, inner.get_content())
+    assert "Hello é" in str(text)
+
+
+def test_attachment_summary_includes_forwarded_attachments(tmp_path: Path) -> None:
+    pdf = tmp_path / "mine.pdf"
+    pdf.write_bytes(b"123456")
+    draft = make_draft(
+        attach=[pdf],
+        forwarded=[MemoryAttachment("theirs.zip", "application/zip", b"x" * 10)],
+    )
+
+    assert attachment_summary(draft) == [("theirs.zip", 10), ("mine.pdf", 6)]

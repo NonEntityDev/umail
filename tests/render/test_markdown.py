@@ -13,6 +13,7 @@ from umail.render.markdown import (
     MAX_FILENAME_LENGTH,
     escape_markdown,
     format_size,
+    read_message,
     render,
 )
 
@@ -359,3 +360,42 @@ def test_suggested_filename(subject: str, expected: str) -> None:
     )
 
     assert render(raw, uid=1, folder="INBOX").filename == expected
+
+
+def test_read_message_gives_the_headers_body_and_attachments() -> None:
+    msg = make_message(Cc="Carol <carol@x.com>", Subject="Take a look")
+    msg.set_content("The body\nsecond line")
+    msg.add_attachment(
+        b"%PDF" * 10, maintype="application", subtype="pdf", filename="a.pdf"
+    )
+    msg.add_attachment(b"x", maintype="text", subtype="plain")  # no name
+
+    original = read_message(msg.as_bytes())
+
+    assert original.subject == "Take a look"
+    assert original.sender == "Patricia Ludwig <patricia@protonmail.com>"
+    assert original.to == ["Andre <andre@x.com>", "bob@x.com"]
+    assert original.cc == ["Carol <carol@x.com>"]
+    assert original.date is not None
+    assert original.date.replace(tzinfo=None) == datetime(2026, 12, 10, 0, 42, 11)
+    assert original.body == "The body\nsecond line"
+    assert [(a.name, a.mime_type, a.content) for a in original.attachments] == [
+        ("a.pdf", "application/pdf", b"%PDF" * 10),
+        ("(unnamed)", "text/plain", b"x"),
+    ]
+
+
+def test_read_message_without_headers_or_text() -> None:
+    original = read_message(b"X-Other: 1\r\n\r\n")
+
+    assert (original.subject, original.sender, original.to) == ("", "", [])
+    assert original.date is None
+    assert original.body == ""
+    assert original.attachments == []
+
+
+def test_read_message_converts_html_only_bodies() -> None:
+    msg = make_message()
+    msg.set_content("<p>Hello <b>there</b></p>", subtype="html")
+
+    assert read_message(msg.as_bytes()).body == "Hello there"

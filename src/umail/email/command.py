@@ -3,6 +3,7 @@
 import typer
 
 from umail.email.delete import command as delete
+from umail.email.forward import command as forward
 from umail.email.move import command as move
 from umail.email.new import command as new
 from umail.email.read import command as read
@@ -15,6 +16,7 @@ delete.register(app)
 read.register(app)
 new.register(app)
 move.register(app)
+forward.register(app)
 
 
 def register(parent: typer.Typer) -> None:

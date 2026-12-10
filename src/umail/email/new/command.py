@@ -2,6 +2,7 @@
 
 import logging
 import os
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, cast
@@ -63,28 +64,51 @@ def new(
     must confirm; there is no way to skip that. Close the editor without
     changes, or with an empty message, to cancel.
     """
-    app_ctx = cast(AppContext, ctx.obj)
+    initial = with_options(
+        _BLANK, to=to, cc=cc, bcc=bcc, subject=subject, attach=attach
+    )
+    compose_and_send(cast(AppContext, ctx.obj), initial)
+
+
+_BLANK = Draft(to=[], cc=[], bcc=[], subject="", attach=[], body="")
+
+
+def with_options(
+    base: Draft,
+    *,
+    to: list[str] | None,
+    cc: list[str] | None,
+    bcc: list[str] | None,
+    subject: str,
+    attach: list[Path] | None,
+) -> Draft:
+    """``base`` with the command line options applied (an invalid one fails)."""
+    try:
+        return replace(
+            base,
+            to=[*base.to, *split_addresses(to or [])],
+            cc=[*base.cc, *split_addresses(cc or [])],
+            bcc=[*base.bcc, *split_addresses(bcc or [])],
+            subject=" ".join(subject.split()) or base.subject,
+            attach=[*base.attach, *(p.expanduser() for p in attach or [])],
+        )
+    except DraftError as e:
+        fail(str(e))
+
+
+def compose_and_send(app_ctx: AppContext, initial: Draft) -> None:
+    """Edit ``initial`` in the editor, ask for confirmation and send it."""
     config = app_ctx.load_config()
     if config.smtp.email == PLACEHOLDER_EMAIL:
         fail(
             "The smtp section of the configuration still has the placeholder "
             + f"address {PLACEHOLDER_EMAIL}. Set smtp.name and smtp.email to your own."
         )
-    try:
-        initial = Draft(
-            to=split_addresses(to or []),
-            cc=split_addresses(cc or []),
-            bcc=split_addresses(bcc or []),
-            subject=" ".join(subject.split()),
-            attach=[p.expanduser() for p in attach or []],
-            body="",
-        )
-    except DraftError as e:
-        fail(str(e))
 
     text, draft = _edit(render_template(initial))
     if draft is None:
         return
+    draft = replace(draft, forwarded=initial.forwarded)  # not editable in the note
 
     _print_summary(config.smtp.name, config.smtp.email, draft)
     if not Confirm.ask("Send this message?", console=out, default=False):
@@ -97,7 +121,12 @@ def new(
         client.send(config.smtp, message, recipients)
     except client.SendError as e:
         path = _save_draft(text)
-        fail(f"{e}. Your message was saved to {path}")
+        note = (
+            " (attachments of a forwarded message are not saved in it)"
+            if draft.forwarded
+            else ""
+        )
+        fail(f"{e}. Your message was saved to {path}{note}")
     count = len(recipients)
     out.print(f"Message sent to {count} recipient{'' if count == 1 else 's'}.")
 
@@ -142,7 +171,7 @@ def _print_summary(name: str, email: str, draft: Draft) -> None:
     if draft.bcc:
         rows.append(("Bcc", ", ".join(draft.bcc)))
     rows.append(("Subject", draft.subject or "(no subject)"))
-    if draft.attach:
+    if draft.attach or draft.forwarded:
         files = [f"{n} ({format_size(s)})" for n, s in attachment_summary(draft)]
         rows.append(("Attachments", ", ".join(files)))
     width = max(len(label) for label, _ in rows) + 1
