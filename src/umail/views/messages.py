@@ -10,49 +10,13 @@ from rich.text import Text
 from umail.infra.console import err, out
 from umail.models import MessageDeletionPlan, MessageSummary, MoveResult
 
-DISPLAY_DATE_FORMAT = "%Y-%m-%d %H:%M"
-
-UNREAD_STYLE = "green"
-READ_STYLE = "bright_black"
-SEPARATOR_STYLE = "bright_black"
-
-
-def row_style(message: MessageSummary) -> str:
-    """Field style: green for unread messages, gray for read ones."""
-    return UNREAD_STYLE if message.unread else READ_STYLE
-
-
-def format_message(message: MessageSummary) -> Text:
-    """Render one message as a ``---``-separated block.
-
-    The separator is always gray; the fields follow the unread/read colour.
-    """
-    received = message.received.strftime(DISPLAY_DATE_FORMAT)
-    attachments = (
-        "\nAttachments: "
-        + ", ".join(f"{count} {mime}" for mime, count in message.attachments)
-        if message.attachments
-        else ""
-    )
-    return Text.assemble(
-        ("---\n", SEPARATOR_STYLE),
-        (
-            f"UID: {message.uid}\n"
-            + f"From: {message.sender}\n"
-            + f"Subject: {message.subject}\n"
-            + f"Received: {received}"
-            + attachments,
-            row_style(message),
-        ),
-    )
-
-
 UID_STYLE = "bright_white"
 DATE_STYLE = "yellow"
 SUBJECT_STYLE = "green"
 SENDER_STYLE = "dark_orange"
 READ_ROW_STYLE = "bright_black"
 HIGHLIGHT_STYLE = "purple"
+MOVED_UID_STYLE = "cyan"
 
 _MONTHS = (
     "Jan",
@@ -144,9 +108,17 @@ def show_messages(messages: Sequence[MessageSummary]) -> None:
     out.print(render_messages(messages))
 
 
+def show_deleting(folder: str) -> None:
+    """Announce which folder the messages are deleted from."""
+    text = Text.assemble("Deleting emails from ", (folder, HIGHLIGHT_STYLE), "...")
+    out.print(text, soft_wrap=True)
+    out.print()
+
+
 def show_deletion_plan(plan: MessageDeletionPlan) -> None:
-    for message in plan.messages:
-        out.print(format_message(message), soft_wrap=True)
+    """The messages about to be deleted, laid out like a search result."""
+    out.print(render_messages(plan.messages))
+    out.print()
 
 
 def _these(count: int) -> str:
@@ -175,12 +147,30 @@ def show_deleted(plan: MessageDeletionPlan) -> None:
     out.print(text, soft_wrap=True)
 
 
+def render_moved(result: MoveResult) -> Text:
+    """``Moved message 7 from INBOX to Work.``: UIDs cyan, folders purple."""
+    text = Text("Moved ")
+    uids = result.uids
+    if len(uids) == 1:
+        text.append("message ")
+        text.append(str(uids[0]), style=MOVED_UID_STYLE)
+    else:
+        text.append(f"{len(uids)} messages (")
+        for number, uid in enumerate(uids):
+            if number:
+                text.append(", ")
+            text.append(str(uid), style=MOVED_UID_STYLE)
+        text.append(")")
+    text.append(" from ")
+    text.append(result.folder, style=HIGHLIGHT_STYLE)
+    text.append(" to ")
+    text.append(result.destination, style=HIGHLIGHT_STYLE)
+    text.append(".")
+    return text
+
+
 def show_moved(result: MoveResult) -> None:
-    out.print(
-        f"Moved {_what(result.uids)} from {result.folder} to {result.destination}.",
-        soft_wrap=True,
-        markup=False,
-    )
+    out.print(render_moved(result), soft_wrap=True)
 
 
 def show_aborted() -> None:

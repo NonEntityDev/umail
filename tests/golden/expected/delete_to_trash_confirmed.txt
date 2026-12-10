@@ -1,10 +1,13 @@
 exit: 0
 --- stdout ---
----
-UID: 103
-From: a@x.com
-Subject: Newest
-Received: 2026-12-10 09:30
+Deleting emails from INBOX...
+
+UID   Message                    
+─────────────────────────────────
+103   Dec, 10th of 2026 - 09:30am
+      Newest                     
+      a@x.com                    
+
 Move this message to Trash? [y/n] (n): Moved message 103 from INBOX to Trash.
 
 --- stderr ---

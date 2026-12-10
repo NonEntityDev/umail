@@ -124,3 +124,18 @@ def test_table_header_is_cyan() -> None:
 
     assert [str(c.header_style) for c in table.columns] == [""] * 2
     assert str(table.header_style) == "bold cyan"
+
+
+def test_created_folder_names_are_purple(monkeypatch: pytest.MonkeyPatch) -> None:
+    buffer = StringIO()
+    console = Console(
+        file=buffer, force_terminal=True, color_system="standard", highlight=False
+    )
+    monkeypatch.setattr(view, "out", console)
+
+    view.show_created(["Work", "Work/Clients"])
+
+    assert buffer.getvalue() == (
+        "Created folder \x1b[35mWork\x1b[0m\n"
+        + "Created folder \x1b[35mWork/Clients\x1b[0m\n"
+    )

@@ -11,6 +11,7 @@ from umail.infra.console import err, out
 from umail.models import FolderDeletionPlan, FolderInfo, FolderToDelete
 
 SUMMARY_STYLE = "bright_black"
+FOLDER_STYLE = "purple"
 
 
 def render_flags(flags: tuple[str, ...]) -> Text:
@@ -52,9 +53,13 @@ def count_line(count: int) -> str:
     return f"{count} folder{'' if count == 1 else 's'} found."
 
 
+def render_created(name: str) -> Text:
+    return Text.assemble("Created folder ", (name, FOLDER_STYLE))
+
+
 def show_created(names: Sequence[str]) -> None:
     for name in names:
-        out.print(f"Created folder {name}", soft_wrap=True, markup=False)
+        out.print(render_created(name), soft_wrap=True)
 
 
 def _messages(count: int) -> str:

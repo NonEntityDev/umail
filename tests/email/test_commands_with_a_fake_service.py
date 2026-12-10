@@ -113,7 +113,7 @@ def test_delete_refusal_is_the_error_line(tmp_path: Path, fake: FakeMessages) ->
 
     code, stdout, stderr = invoke(tmp_path, "delete", "7", "--force")
 
-    assert (code, stdout) == (1, "")
+    assert (code, stdout) == (1, "Deleting emails from INBOX...\n\n")
     assert stderr == "Error: The messages are already in 'Trash'\n"
     assert fake.calls == ["plan INBOX [7] hard=False"]
 

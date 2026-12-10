@@ -12,8 +12,6 @@ from umail.config import ServerConfig
 from umail.imap import client, messages
 from umail.imap.client import ImapError
 from umail.imap.messages import Message, Status
-from umail.models import MessageSummary
-from umail.views.messages import format_message, row_style
 
 runner = CliRunner()
 
@@ -181,13 +179,6 @@ def test_imap_error_is_a_clean_error(
     assert "Traceback" not in output
 
 
-def test_row_style_is_green_for_unread_and_gray_for_read() -> None:
-    when = datetime(2026, 12, 9, 17, 30)
-
-    assert row_style(MessageSummary(1, when, "s", "a", unread=True)) == "green"
-    assert row_style(MessageSummary(2, when, "s", "a", unread=False)) == "bright_black"
-
-
 @pytest.mark.usefixtures("recorder")
 def test_output_is_a_table_of_uid_and_summary(tmp_path: Path) -> None:
     _, output = run(tmp_path)
@@ -202,46 +193,3 @@ def test_output_is_a_table_of_uid_and_summary(tmp_path: Path) -> None:
     assert lines[6].strip() == "jane@example.com"
     assert lines[7] == ""
     assert lines[8].split(None, 1) == ["13", "Dec, 10th of 2026 - 08:05am"]
-
-
-def test_attachments_line_is_below_received_and_only_when_there_are_some() -> None:
-    when = datetime(2026, 3, 5, 8, 0)
-    with_files = MessageSummary(
-        5,
-        when,
-        "Hi",
-        "a@x.com",
-        unread=True,
-        attachments=(("application/pdf", 1), ("application/zip", 2)),
-    )
-    without = MessageSummary(6, when, "Hi", "a@x.com", unread=True)
-
-    lines = format_message(with_files).plain.splitlines()
-    assert lines[-2:] == [
-        "Received: 2026-03-05 08:00",
-        "Attachments: 1 application/pdf, 2 application/zip",
-    ]
-    assert "Attachments" not in format_message(without).plain
-
-
-def test_attachments_line_has_the_same_color_as_the_other_fields() -> None:
-    one = (("application/pdf", 1),)
-    unread = MessageSummary(5, datetime(2026, 3, 5), "Hi", "a@x.com", True, one)
-    read = MessageSummary(6, datetime(2026, 3, 5), "Hi", "a@x.com", False, one)
-
-    for message, color in ((unread, "green"), (read, "bright_black")):
-        text = format_message(message)
-        field_span = text.spans[-1]
-        assert str(field_span.style) == color
-        assert (
-            "Attachments: 1 application/pdf"
-            in text.plain[field_span.start : field_span.end]
-        )
-
-
-def test_format_message() -> None:
-    message = MessageSummary(5, datetime(2026, 3, 5, 8, 0), "Hi", "a@x.com")
-
-    assert format_message(message).plain == (
-        "---\nUID: 5\nFrom: a@x.com\nSubject: Hi\nReceived: 2026-03-05 08:00"
-    )

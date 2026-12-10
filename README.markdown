@@ -218,6 +218,8 @@ Created folder Work/Clients
 Created folder Work/Clients/Acme
 ```
 
+Each folder name is shown in purple.
+
 - **Always write `/` between levels**, whatever separator your server uses (some
   use `.`). `umail` reads the server's real separator and converts, so you never
   need to know it. On a `.` server a name that itself contains a dot, such as
@@ -354,22 +356,28 @@ poetry run python -m umail email delete 123 --force          # no confirmation
 
 The arguments are the `UID`s shown by `email search`, separated by spaces, and
 `--folder` (default `INBOX`) is the folder that holds them. The command first
-prints a summary block (UID, sender, subject, date) for every message and then asks **once**
-for confirmation, defaulting to "no":
+says which folder it is working on (the folder name is purple), shows every
+message in the same table as `email search`, and then asks **once** for
+confirmation, defaulting to "no":
 
 ```
----
-UID: 123
-From: andre@example.com
-Subject: FWD: Take a look on that
-Received: 2026-12-10 00:42
----
-UID: 124
-From: patricia@example.com
-Subject: To be archived.
-Received: 2026-12-09 09:42
+Deleting emails from INBOX...
+
+UID   Message
+───────────────────────────────────────────────────────
+123   Dec, 10th of 2026 - 12:42am
+      FWD: Take a look on that
+      andre@example.com
+
+124   Dec, 9th of 2026 - 09:42am
+      To be archived.
+      patricia@example.com
+
 Move these 2 messages to Trash? [y/n] (n):
 ```
+
+After you confirm, a line such as `Moved 2 messages (123, 124) from INBOX to Trash.`
+or `Permanently deleted 2 messages (123, 124) from INBOX.` says what was done.
 
 | Option | Meaning |
 | --- | --- |
@@ -408,6 +416,8 @@ poetry run python -m umail email move 123 Archive --folder Work    # from anothe
 Moved message 123 from INBOX to Folders/Receipts.
 Moved 3 messages (123, 124, 130) from INBOX to Folders/Receipts.
 ```
+
+The UIDs are shown in cyan and the two folder names in purple.
 
 Write the UIDs first and the destination folder last.
 

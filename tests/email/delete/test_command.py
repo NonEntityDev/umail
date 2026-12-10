@@ -1,4 +1,5 @@
 import imaplib
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import cast, final
@@ -13,7 +14,15 @@ from umail.imap import client, messages
 from umail.imap.client import ImapError
 from umail.imap.messages import Message
 from umail.models import MessageSummary
-from umail.views.messages import format_message
+from umail.views.messages import format_received
+
+
+def assert_shown(output: str, uid: int) -> None:
+    """The message is in the table: its UID, date and subject."""
+    shown = summary(KNOWN[uid])
+    assert format_received(shown.received) in output
+    assert shown.subject in output
+    assert re.search(rf"^{uid}\s", output, re.MULTILINE)
 
 
 def summary(m: Message) -> MessageSummary:
@@ -106,7 +115,7 @@ def test_default_moves_to_trash_after_confirmation(
     code, output = run(tmp_path, "123", answer="y\n")
 
     assert code == 0
-    assert format_message(summary(KNOWN[123])).plain in output
+    assert_shown(output, 123)
     assert "Move this message to Trash?" in output
     assert "Moved message 123 from INBOX to Trash." in output
     assert recorder.got == [("INBOX", [123])]
@@ -134,7 +143,7 @@ def test_several_uids_are_shown_and_confirmed_once(
 
     assert code == 0
     for uid in (130, 123, 124):
-        assert format_message(summary(KNOWN[uid])).plain in output
+        assert_shown(output, uid)
     assert output.index("Subject 130") < output.index("Subject 123")
     assert output.count("?") == 1  # a single question for the whole batch
     assert "Move these 3 messages to Trash?" in output
@@ -193,7 +202,7 @@ def test_force_skips_the_confirmation(
 
     assert code == 0
     assert "?" not in output
-    assert format_message(summary(KNOWN[123])).plain in output
+    assert_shown(output, 123)
     assert recorder.changed
 
 

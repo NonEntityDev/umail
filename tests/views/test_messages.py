@@ -186,3 +186,64 @@ def test_listing_announcement_names_the_sender_filter(
         "Listing emails on \x1b[35mINBOX\x1b[0m with status \x1b[35munread\x1b[0m"
         + " from \x1b[35mclaro.com.br\x1b[0m...\n\n"
     )
+
+
+def moved_console(monkeypatch: pytest.MonkeyPatch) -> StringIO:
+    buffer = StringIO()
+    console = Console(
+        file=buffer, force_terminal=True, color_system="standard", highlight=False
+    )
+    monkeypatch.setattr(view, "out", console)
+    return buffer
+
+
+def test_moved_one_message_colours_the_uid_and_both_folders(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    buffer = moved_console(monkeypatch)
+
+    view.show_moved(MoveResult("INBOX", "Work", (7,)))
+
+    assert buffer.getvalue() == (
+        "Moved message \x1b[36m7\x1b[0m from \x1b[35mINBOX\x1b[0m"
+        + " to \x1b[35mWork\x1b[0m.\n"
+    )
+
+
+def test_moved_several_messages_colours_every_uid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    buffer = moved_console(monkeypatch)
+
+    view.show_moved(MoveResult("INBOX", "Work/Clients", (7, 8)))
+
+    assert buffer.getvalue() == (
+        "Moved 2 messages (\x1b[36m7\x1b[0m, \x1b[36m8\x1b[0m) from "
+        + "\x1b[35mINBOX\x1b[0m to \x1b[35mWork/Clients\x1b[0m.\n"
+    )
+
+
+def test_deletion_plan_is_laid_out_like_a_search(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    view.show_deletion_plan(MessageDeletionPlan("INBOX", (ONE, TWO), "Trash"))
+
+    shown = capsys.readouterr().out
+    search = view.render_messages((ONE, TWO))
+    buffer = StringIO()
+    Console(file=buffer, width=80, highlight=False).print(search)
+    assert shown == buffer.getvalue() + "\n"  # then a blank line before the prompt
+
+
+def test_deleting_announcement_has_a_purple_folder_and_a_blank_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    buffer = StringIO()
+    console = Console(
+        file=buffer, force_terminal=True, color_system="standard", highlight=False
+    )
+    monkeypatch.setattr(view, "out", console)
+
+    view.show_deleting("Work")
+
+    assert buffer.getvalue() == "Deleting emails from \x1b[35mWork\x1b[0m...\n\n"

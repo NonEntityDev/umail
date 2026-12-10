@@ -34,6 +34,7 @@ def delete(
     --force is given. If any UID does not exist, nothing is changed.
     """
     service = cast(AppContext, ctx.obj).services().messages
+    view.show_deleting(folder)
     plan = service.plan_deletion(folder, uids, hard=hard)
 
     view.show_deletion_plan(plan)
