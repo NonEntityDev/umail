@@ -122,6 +122,25 @@ def create_folder(conn: imaplib.IMAP4, path: str) -> list[str]:
     return created
 
 
+def find_folder(conn: imaplib.IMAP4, path: str) -> str:
+    """Return the server's name for the existing folder ``path`` (written with ``/``).
+
+    Raises :class:`ImapError` if the path is invalid or the folder does not exist.
+    """
+    segments = path.split("/")
+    if any(_invalid_segment(segment) for segment in segments):
+        raise ImapError(f"Invalid folder name: {path!r}")
+    folders = list_folders(conn)
+    delimiter = next((f.delimiter for f in folders if f.delimiter), "/")
+    wanted = _canonical(delimiter.join(segments), delimiter)
+    for folder in folders:
+        if _canonical(folder.name, delimiter) == wanted:
+            return folder.name
+    raise ImapError(
+        f"Folder {path} does not exist; create it with `umail folder create {path}`"
+    )
+
+
 def _invalid_segment(segment: str) -> bool:
     return (
         not segment.strip()

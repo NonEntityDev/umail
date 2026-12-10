@@ -4,7 +4,7 @@ from typing import cast, final
 
 import pytest
 
-from umail.imap.client import ImapError, create_folder
+from umail.imap.client import ImapError, create_folder, find_folder
 
 
 @final
@@ -180,3 +180,46 @@ def test_inbox_subfolders_on_a_dot_server_are_case_insensitive() -> None:
 
     with pytest.raises(ImapError, match="already exists"):
         _ = run(conn, "inbox/Work")
+
+
+def find(conn: FakeConn, path: str) -> str:
+    return find_folder(cast(imaplib.IMAP4, cast(object, conn)), path)
+
+
+def test_find_folder_returns_the_server_name() -> None:
+    conn = FakeConn(["INBOX", "Folders", "Folders.Receipts"], delimiter=".")
+
+    assert find(conn, "Folders/Receipts") == "Folders.Receipts"
+
+
+def test_find_folder_with_a_slash_server() -> None:
+    conn = FakeConn(["INBOX", "Work", "Work/Contas Faturação"])
+
+    assert find(conn, "Work/Contas Faturação") == "Work/Contas Faturação"
+
+
+def test_find_folder_inbox_in_any_case() -> None:
+    conn = FakeConn(["INBOX"])
+
+    assert find(conn, "inbox") == "INBOX"
+
+
+def test_find_folder_is_case_sensitive_except_for_inbox() -> None:
+    conn = FakeConn(["INBOX", "Work"])
+
+    with pytest.raises(ImapError, match="does not exist"):
+        _ = find(conn, "work")
+
+
+def test_find_folder_missing_suggests_creating_it() -> None:
+    conn = FakeConn(["INBOX", "Work"])
+
+    with pytest.raises(ImapError, match=r"Folder Nope does not exist.*folder create"):
+        _ = find(conn, "Nope")
+
+
+def test_find_folder_invalid_path() -> None:
+    conn = FakeConn(["INBOX"])
+
+    with pytest.raises(ImapError, match="Invalid folder"):
+        _ = find(conn, "a//b")

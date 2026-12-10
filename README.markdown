@@ -15,7 +15,8 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 | `umail folder list` | List the IMAP folders ([section 3](#3-list-and-create-folders)). |
 | `umail folder create PATH` | Create a folder and its missing parents ([section 3](#3-list-and-create-folders)). |
 | `umail email search` | List messages, newest first, unread by default ([section 4](#4-search-emails)). |
-| `umail email delete UID...` | Move messages to Trash, or `--hard` delete them ([section 5](#5-delete-emails)). |
+| `umail email move UID... FOLDER` | Move messages to another folder ([section 5](#5-delete-and-move-emails)). |
+| `umail email delete UID...` | Move messages to Trash, or `--hard` delete them ([section 5](#5-delete-and-move-emails)). |
 | `umail email read UID` | Open a message in `$EDITOR` and mark it as read ([section 6](#6-read-an-email)). |
 | `umail attachment list UID` | Show the name, size and type of a message's attachments ([section 8](#8-list-and-save-attachments)). |
 | `umail attachment save UID NAME TARGET` | Save one attachment to a file ([section 8](#8-list-and-save-attachments)). |
@@ -35,7 +36,8 @@ umail email search                 # what is unread; note the UIDs
 umail email read 123               # read it (Vim: :w ~/notes/ to keep a copy)
 umail attachment list 123          # which files does it carry
 umail attachment save 123 "Budget 2027.pdf" ~/Downloads   # keep one of them
-umail email delete 123             # move it to Trash, after confirming
+umail email move 123 Folders/Receipts   # file it away
+umail email delete 124             # move it to Trash, after confirming
 umail email new --to ana@x.com --subject "Hello"
 ```
 
@@ -272,7 +274,7 @@ mail is deleted. A message is therefore identified by its folder plus its UID.
 The `Message-ID` header is also unique, but it is not guaranteed to be present
 and the server cannot use it as a key.
 
-## 5. Delete emails
+## 5. Delete and move emails
 
 ```sh
 poetry run python -m umail email delete 123                  # move to Trash
@@ -325,6 +327,33 @@ Details:
   `EXPUNGE` would remove them too.
 - Large lists are sent to the server in batches of 200 UIDs.
 - If you answer no, nothing is changed and the exit code is 1.
+
+### Move messages to a folder
+
+```sh
+poetry run python -m umail email move 123 Folders/Receipts
+poetry run python -m umail email move 123 124 130 Folders/Receipts
+poetry run python -m umail email move 123 Archive --folder Work    # from another folder
+```
+
+```
+Moved message 123 from INBOX to Folders/Receipts.
+Moved 3 messages (123, 124, 130) from INBOX to Folders/Receipts.
+```
+
+Write the UIDs first and the destination folder last.
+
+- The destination is written with `/` between levels, whatever separator the
+  server uses, like in `folder create`. It must already exist; if not, nothing is
+  changed and the error tells you to create it with `umail folder create`.
+- If any UID does not exist in the source folder (`--folder`, default `INBOX`),
+  nothing is moved. Moving a message to the folder it is already in is refused.
+- Nothing asks for confirmation, because a move can be undone by moving the
+  messages back.
+- Each message is copied first and removed from the source only if the copy
+  worked, so a failure can leave a duplicate but never loses a message.
+- **UIDs are per folder:** after a move the messages have new UIDs in the
+  destination; use `umail email search --folder ...` to see them.
 
 ## 6. Read an email
 
