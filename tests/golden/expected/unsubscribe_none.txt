@@ -1,0 +1,9 @@
+exit: 0
+--- stdout ---
+Using mailbox mailbox.
+From: patricia@x.com
+Subject: Take a look [now]
+No unsubscribe link found in message 103.
+--- stderr ---
+--- lower layers ---
+fetch INBOX 103

@@ -23,6 +23,7 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 | `umail email move UID... FOLDER` | Move messages to another folder ([section 5](#5-delete-and-move-emails)). |
 | `umail email delete UID...` | Move messages to Trash, or `--hard` delete them ([section 5](#5-delete-and-move-emails)). |
 | `umail email read UID` | Open a message in `$EDITOR` and mark it as read ([section 6](#6-read-an-email)). |
+| `umail email unsubscribe UID` | Show the unsubscribe link of a message ([section 6](#find-the-unsubscribe-link)). |
 | `umail attachment list UID` | Show the name, size and type of a message's attachments ([section 8](#8-list-and-save-attachments)). |
 | `umail attachment save UID NAME TARGET` | Save one attachment to a file ([section 8](#8-list-and-save-attachments)). |
 | `umail email reply UID` | Reply to a message, threaded with the original ([section 10](#10-reply-to-an-email)). |
@@ -775,6 +776,33 @@ Please check this document (https://example.com/doc) (ticket \#4821).
 
 Thanks,
 Pat
+
+### Find the unsubscribe link
+
+```sh
+umail email unsubscribe 123                  # a message in INBOX
+umail email unsubscribe 123 --folder Work
+```
+
+```
+Using mailbox mailbox.
+From:    deals@shop.example
+Subject: 50% off ends tonight
+
+Unsubscribe link (from the List-Unsubscribe header):
+  https://shop.example/u/abc123
+```
+
+The `List-Unsubscribe` header is looked at first, and every web and `mailto:`
+link in it is shown. Without one, the body is searched for English or Portuguese
+wording ("unsubscribe", "opt out", "descadastrar", "cancelar inscrição", ...)
+and the single best match is shown, labelled as a guess. Check the address
+before you open it. The `U` flag of `email list` reflects the header only, so a
+link may be found in a message without it.
+
+The address is printed whole and is clickable in terminals that support links; a
+`mailto:` link opens your system's default mail app. umail opens and sends
+nothing, and the message stays unread.
 
 ## Attachments
 
