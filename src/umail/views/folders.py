@@ -2,12 +2,15 @@
 
 from collections.abc import Sequence
 
+from rich import box
 from rich.table import Table
 from rich.text import Text
 
 from umail.imap.client import SPECIAL_USE_FLAGS
 from umail.infra.console import err, out
 from umail.models import FolderDeletionPlan, FolderInfo, FolderToDelete
+
+SUMMARY_STYLE = "bright_black"
 
 
 def render_flags(flags: tuple[str, ...]) -> Text:
@@ -22,7 +25,14 @@ def render_flags(flags: tuple[str, ...]) -> Text:
 
 
 def render_folders(folders: Sequence[FolderInfo]) -> Table:
-    table = Table("Folder", "Flags", box=None, pad_edge=False, header_style="bold")
+    table = Table(
+        "Folder",
+        "Flags",
+        box=box.SIMPLE_HEAD,
+        show_edge=False,
+        pad_edge=False,
+        header_style="bold cyan",
+    )
     for folder in folders:
         table.add_row(Text(folder.name), render_flags(folder.flags))
     return table
@@ -32,7 +42,14 @@ def show_folders(folders: Sequence[FolderInfo]) -> None:
     if not folders:
         out.print("No folders found.")
         return
-    out.print(render_folders(folders))
+    table = render_folders(folders)
+    out.print(table)
+    out.print("─" * out.measure(table).maximum)
+    out.print(count_line(len(folders)), style=SUMMARY_STYLE)
+
+
+def count_line(count: int) -> str:
+    return f"{count} folder{'' if count == 1 else 's'} found."
 
 
 def show_created(names: Sequence[str]) -> None:

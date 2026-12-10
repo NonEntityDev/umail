@@ -1,4 +1,7 @@
+from io import StringIO
+
 import pytest
+from rich.console import Console
 
 from umail.models import FolderDeletionPlan, FolderInfo, FolderToDelete
 from umail.views import folders as view
@@ -27,8 +30,28 @@ def test_folders_are_shown_in_a_table(capsys: pytest.CaptureFixture[str]) -> Non
 
     lines = capsys.readouterr().out.splitlines()
     assert lines[0].split() == ["Folder", "Flags"]
-    assert lines[1].split() == ["INBOX"]
-    assert lines[2].split() == ["Sent", "\\Sent"]
+    assert set(lines[1].replace(" ", "")) == {"─"}
+    assert lines[2].split() == ["INBOX"]
+    assert lines[3].split() == ["Sent", "\\Sent"]
+    assert lines[4] == lines[1].rstrip()
+    assert lines[5] == "2 folders found."
+
+
+def test_count_line_is_singular_for_one_folder() -> None:
+    assert view.count_line(1) == "1 folder found."
+    assert view.count_line(6) == "6 folders found."
+
+
+def test_count_line_is_gray(monkeypatch: pytest.MonkeyPatch) -> None:
+    buffer = StringIO()
+    console = Console(
+        file=buffer, force_terminal=True, color_system="standard", highlight=False
+    )
+    monkeypatch.setattr(view, "out", console)
+
+    view.show_folders([FolderInfo("INBOX", "/", ())])
+
+    assert "\x1b[90m1 folder found.\x1b[0m" in buffer.getvalue()
 
 
 def test_no_folders(capsys: pytest.CaptureFixture[str]) -> None:
@@ -94,3 +117,10 @@ def test_aborted_goes_to_stderr(capsys: pytest.CaptureFixture[str]) -> None:
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err == "Aborted. Nothing was changed.\n"
+
+
+def test_table_header_is_cyan() -> None:
+    table = view.render_folders([FolderInfo("INBOX", "/", ())])
+
+    assert [str(c.header_style) for c in table.columns] == [""] * 2
+    assert str(table.header_style) == "bold cyan"

@@ -1,12 +1,15 @@
 exit: 0
 --- stdout ---
-Folder        Flags         
-Entrada ções                
-INBOX         \HasNoChildren
-Sent          \Sent         
-Trash         \Trash        
-Work          \HasChildren  
-Work/Clients  \HasNoChildren
+Folder         Flags         
+─────────────────────────────
+Entrada ções                 
+INBOX          \HasNoChildren
+Sent           \Sent         
+Trash          \Trash        
+Work           \HasChildren  
+Work/Clients   \HasNoChildren
+─────────────────────────────
+6 folders found.
 
 --- stderr ---
 
