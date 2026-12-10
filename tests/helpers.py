@@ -5,22 +5,23 @@ _ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 _RULE_CHARACTERS = set("─━│┃┌┐└┘├┤┬┴┼═ ")
 
 VALID = """\
-imap:
-  host: imap.example.com
-  port: 993
-  username: andre
-  password_command: echo secret
-  security: ssl
-  name: Andre Silva
-  email: andre@example.com
-smtp:
-  host: smtp.example.com
-  port: 587
-  username: andre-smtp
-  password_command: echo smtp-secret
-  security: starttls
-  name: Andre Silva
-  email: andre@example.com
+mailbox:
+  imap:
+    host: imap.example.com
+    port: 993
+    username: andre
+    password_command: echo secret
+    security: ssl
+    name: Andre Silva
+    email: andre@example.com
+  smtp:
+    host: smtp.example.com
+    port: 587
+    username: andre-smtp
+    password_command: echo smtp-secret
+    security: starttls
+    name: Andre Silva
+    email: andre@example.com
 """
 
 

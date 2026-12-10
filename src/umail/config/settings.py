@@ -5,10 +5,11 @@ import os
 import shlex
 import stat
 import subprocess  # nosec B404
+from collections.abc import Hashable
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import cast
+from typing import cast, override
 
 import yaml
 
@@ -16,6 +17,8 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_CONFIG_PATH = Path("~/.umail.yaml")
 PASSWORD_COMMAND_TIMEOUT_SECONDS = 60
+_SECTIONS = ("imap", "smtp")
+_MERGE_TAG = "tag:yaml.org,2002:merge"
 
 
 CONFIG_TEMPLATE = """\
@@ -24,24 +27,28 @@ CONFIG_TEMPLATE = """\
 # password_command is run WITHOUT a shell (no pipes, no $(...)) and must print
 # the password on stdout, e.g. "pass show mail/imap" or "gpg -qd ~/.umail.gpg".
 # security is one of: none, ssl, starttls.
+#
+# Rename "mailbox" to anything you like. The first mailbox in this file is the one
+# used when you don't pass --mailbox. Add more entries for more mailboxes.
 
-imap:
-  host: imap.example.com
-  port: 993
-  username: you@example.com
-  password_command: pass show umail/imap
-  security: ssl
-  name: Your Name
-  email: you@example.com
+mailbox:
+  imap:
+    host: imap.example.com
+    port: 993
+    username: you@example.com
+    password_command: pass show umail/imap
+    security: ssl
+    name: Your Name
+    email: you@example.com
 
-smtp:
-  host: smtp.example.com
-  port: 587
-  username: you@example.com
-  password_command: pass show umail/smtp
-  security: starttls
-  name: Your Name
-  email: you@example.com
+  smtp:
+    host: smtp.example.com
+    port: 587
+    username: you@example.com
+    password_command: pass show umail/smtp
+    security: starttls
+    name: Your Name
+    email: you@example.com
 """
 
 
@@ -70,6 +77,9 @@ class ServerConfig:
 
 @dataclass(frozen=True)
 class Config:
+    """The settings of one mailbox."""
+
+    mailbox: str
     imap: ServerConfig
     smtp: ServerConfig
 
@@ -116,34 +126,89 @@ def _require_security(data: dict[str, object], section: str) -> Security:
         raise ConfigError(f"'{section}.security' must be one of: {allowed}") from None
 
 
-def _parse_server(root: dict[str, object], section: str) -> ServerConfig:
-    raw = root.get(section)
+def _parse_server(mailbox: dict[str, object], name: str, section: str) -> ServerConfig:
+    where = f"{name}.{section}"
+    raw = mailbox.get(section)
     if not isinstance(raw, dict):
-        raise ConfigError(f"Section '{section}' is required and must be a mapping")
+        raise ConfigError(f"Section '{where}' is required and must be a mapping")
     data = cast(dict[str, object], raw)
     return ServerConfig(
-        host=_require_str(data, section, "host"),
-        port=_require_port(data, section),
-        username=_require_str(data, section, "username"),
-        password_command=_require_str(data, section, "password_command"),
-        security=_require_security(data, section),
-        name=_require_str(data, section, "name"),
-        email=_require_str(data, section, "email"),
+        host=_require_str(data, where, "host"),
+        port=_require_port(data, where),
+        username=_require_str(data, where, "username"),
+        password_command=_require_str(data, where, "password_command"),
+        security=_require_security(data, where),
+        name=_require_str(data, where, "name"),
+        email=_require_str(data, where, "email"),
     )
 
 
-def load_config(path: Path | None = None) -> Config:
-    """Load and validate the ``imap`` and ``smtp`` configuration sections.
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """A safe loader that refuses a key written twice in the same mapping.
 
-    Defaults to ``~/.umail.yaml``. The password is not resolved here; see
-    :func:`resolve_password`.
+    PyYAML keeps the last one, which would silently replace a whole mailbox.
+    """
+
+    @override
+    def construct_mapping(
+        self, node: yaml.MappingNode, deep: bool = False
+    ) -> dict[Hashable, object]:
+        seen: set[str] = set()
+        for key, _ in cast(list[tuple[yaml.Node, yaml.Node]], node.value):
+            # "<<: *anchor" merges are not keys of their own.
+            if not isinstance(key, yaml.ScalarNode):
+                continue
+            tag: str = key.tag
+            if tag == _MERGE_TAG:
+                continue
+            written = str(key.value)  # pyright: ignore[reportAny]
+            if written in seen:
+                where = str(self.name)  # pyright: ignore[reportAny]
+                raise ConfigError(f"Duplicate key {written!r} in {where}")
+            seen.add(written)
+        return super().construct_mapping(node, deep=deep)
+
+
+def _is_old_layout(root: dict[object, object]) -> bool:
+    """Whether ``imap``/``smtp`` are at the top level, as before mailboxes."""
+    for section in _SECTIONS:
+        value = root.get(section)
+        if isinstance(value, dict) and "host" in value:
+            return True
+    return False
+
+
+def _parse_mailbox(name: object, raw: object) -> Config:
+    if not isinstance(name, str):
+        raise ConfigError(f"Mailbox name {name!r} must be text; put it in quotes")
+    if not isinstance(raw, dict):
+        raise ConfigError(f"Mailbox {name!r} must be a mapping with 'imap' and 'smtp'")
+    data = cast(dict[str, object], raw)
+    for section in data:
+        if section not in _SECTIONS:
+            raise ConfigError(
+                f"Unknown section '{name}.{section}'; a mailbox has 'imap' and 'smtp'"
+            )
+    return Config(
+        mailbox=name,
+        imap=_parse_server(data, name, "imap"),
+        smtp=_parse_server(data, name, "smtp"),
+    )
+
+
+def load_config(path: Path | None = None, mailbox: str | None = None) -> Config:
+    """Load the configuration and return the settings of one mailbox.
+
+    That is ``mailbox``, or the first one declared in the file. Every mailbox is
+    validated. Defaults to ``~/.umail.yaml``. The password is not resolved here;
+    see :func:`resolve_password`.
     """
     path = (path or DEFAULT_CONFIG_PATH).expanduser()
     logger.debug("Loading configuration from %s", path)
     try:
         _check_file_safety(path)
         with path.open(encoding="utf-8") as f:
-            raw = cast(object, yaml.safe_load(f))
+            raw = cast(object, yaml.load(f, Loader=_UniqueKeyLoader))  # noqa: S506  # nosec B506
     except FileNotFoundError:
         raise ConfigError(f"Configuration file not found: {path}") from None
     except OSError as e:
@@ -153,13 +218,29 @@ def load_config(path: Path | None = None) -> Config:
 
     if not isinstance(raw, dict):
         raise ConfigError(f"{path} must contain a YAML mapping")
-    root = cast(dict[str, object], raw)
-    config = Config(
-        imap=_parse_server(root, "imap"),
-        smtp=_parse_server(root, "smtp"),
-    )
+    root = cast(dict[object, object], raw)
+    if _is_old_layout(root):
+        raise ConfigError(
+            f"{path} uses the old layout; put its 'imap' and 'smtp' blocks under"
+            + " a mailbox name, e.g. 'mailbox:'"
+        )
+    if not root:
+        raise ConfigError(f"{path} declares no mailbox")
+    # A dict keeps the order of the file, so the first one is the default.
+    configs = [_parse_mailbox(name, value) for name, value in root.items()]
+    if mailbox is None:
+        config = configs[0]
+    else:
+        found = [c for c in configs if c.mailbox == mailbox]
+        if not found:
+            names = ", ".join(c.mailbox for c in configs)
+            raise ConfigError(
+                f"Unknown mailbox {mailbox!r}. The configuration has: {names}"
+            )
+        config = found[0]
     logger.debug(
-        "Loaded configuration: imap=%s:%d (%s), smtp=%s:%d (%s)",
+        "Loaded mailbox %s: imap=%s:%d (%s), smtp=%s:%d (%s)",
+        config.mailbox,
         config.imap.host,
         config.imap.port,
         config.imap.security,

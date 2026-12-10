@@ -339,8 +339,8 @@ def test_placeholder_sender_from_the_config_template_is_refused(
     config = write_config(
         tmp_path,
         VALID.replace("smtp-secret\n", "smtp-secret\n", 1).replace(
-            "  security: starttls\n  name: Andre Silva\n  email: andre@example.com\n",
-            "  security: starttls\n  name: Your Name\n  email: you@example.com\n",
+            "security: starttls\n    name: Andre Silva\n    email: andre@example.com\n",
+            "security: starttls\n    name: Your Name\n    email: you@example.com\n",
         ),
     )
 

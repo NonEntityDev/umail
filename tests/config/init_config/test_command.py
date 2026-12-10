@@ -58,3 +58,15 @@ def test_init_config_force_overwrites(tmp_path: Path) -> None:
     assert result.exit_code == 0
     assert load_config(target).imap.port == 993
     assert target.stat().st_mode & 0o777 == 0o600
+
+
+def test_the_template_loads_as_one_mailbox_and_explains_the_default(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "c.yaml"
+
+    runner.invoke(app, ["config", "init", str(target)])
+
+    assert load_config(target).mailbox == "mailbox"
+    text = target.read_text(encoding="utf-8")
+    assert "first mailbox" in text and "--mailbox" in text

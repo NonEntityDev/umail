@@ -1,6 +1,7 @@
 import logging
 import os
 import sys
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -33,6 +34,7 @@ def test_load_valid_config(tmp_path: Path) -> None:
     config = load_config(write_config(tmp_path, VALID))
 
     assert config == Config(
+        mailbox="mailbox",
         imap=ServerConfig(
             host="imap.example.com",
             port=993,
@@ -79,13 +81,16 @@ def test_group_writable_file_is_rejected(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("old", "new", "message"),
     [
-        ("  host: imap.example.com\n", "", "'imap.host'"),
-        ("  port: 993", "  port: abc", "'imap.port'"),
-        ("  port: 587", "  port: 70000", "'smtp.port'"),
-        ("  security: ssl", "  security: tls", "'imap.security'"),
-        ("  security: starttls", "  security: tls", "'smtp.security'"),
-        ("  password_command: echo smtp-secret\n", "", "'smtp.password_command'"),
-        ("smtp:\n", "smtp: nope\nignored:\n", "Section 'smtp'"),
+        ("    host: imap.example.com\n", "", r"'mailbox\.imap\.host'"),
+        ("  port: 993", "  port: abc", r"'mailbox\.imap\.port'"),
+        ("  port: 587", "  port: 70000", r"'mailbox\.smtp\.port'"),
+        ("  security: ssl", "  security: tls", r"'mailbox\.imap\.security'"),
+        ("  security: starttls", "  security: tls", r"'mailbox\.smtp\.security'"),
+        (
+            "    password_command: echo smtp-secret\n",
+            "",
+            r"'mailbox\.smtp\.password_command'",
+        ),
     ],
 )
 def test_invalid_fields(tmp_path: Path, old: str, new: str, message: str) -> None:
@@ -96,10 +101,17 @@ def test_invalid_fields(tmp_path: Path, old: str, new: str, message: str) -> Non
 
 
 def test_missing_section(tmp_path: Path) -> None:
-    only_imap = VALID[: VALID.index("smtp:")]
+    only_imap = VALID[: VALID.index("  smtp:")]
 
-    with pytest.raises(ConfigError, match="Section 'smtp'"):
+    with pytest.raises(ConfigError, match=r"Section 'mailbox\.smtp'"):
         load_config(write_config(tmp_path, only_imap))
+
+
+def test_a_section_that_is_not_a_mapping(tmp_path: Path) -> None:
+    text = VALID[: VALID.index("  smtp:")] + "  smtp: nope\n"
+
+    with pytest.raises(ConfigError, match=r"Section 'mailbox\.smtp'"):
+        load_config(write_config(tmp_path, text))
 
 
 def test_non_mapping_yaml(tmp_path: Path) -> None:
@@ -173,3 +185,65 @@ def test_write_default_config_logs_debug(
     write_default_config(tmp_path / "c.yaml")
 
     assert "Writing default configuration to" in caplog.text
+
+
+def mailbox(name: str, host: str) -> str:
+    """The VALID mailbox under ``name``, with its own IMAP host."""
+    return VALID.replace("mailbox:", f"{name}:", 1).replace("imap.example.com", host)
+
+
+TWO = mailbox("protonmail", "imap.proton.test") + mailbox("work", "imap.work.test")
+
+
+def test_the_first_mailbox_is_the_default(tmp_path: Path) -> None:
+    config = load_config(write_config(tmp_path, TWO))
+
+    assert (config.mailbox, config.imap.host) == ("protonmail", "imap.proton.test")
+
+
+def test_a_mailbox_is_chosen_by_name(tmp_path: Path) -> None:
+    config = load_config(write_config(tmp_path, TWO), "work")
+
+    assert (config.mailbox, config.imap.host) == ("work", "imap.work.test")
+
+
+@pytest.mark.parametrize("name", ["home", "Work", ""])
+def test_an_unknown_mailbox_lists_the_ones_there_are(tmp_path: Path, name: str) -> None:
+    with pytest.raises(ConfigError, match="has: protonmail, work$"):
+        load_config(write_config(tmp_path, TWO), name)
+
+
+def test_the_old_layout_says_how_to_migrate(tmp_path: Path) -> None:
+    old = textwrap.dedent(VALID.removeprefix("mailbox:\n"))
+
+    with pytest.raises(ConfigError, match="old layout.*'mailbox:'"):
+        load_config(write_config(tmp_path, old))
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("{}\n", "declares no mailbox"),
+        (VALID + VALID, "Duplicate key 'mailbox'"),
+        (VALID.replace("mailbox:", "2024:", 1), "2024 must be text; put it in quotes"),
+        (VALID.replace("mailbox:", "on:", 1), "True must be text; put it in quotes"),
+        ("work: nope\n", "Mailbox 'work' must be a mapping"),
+        (VALID + "  imapp: {}\n", r"Unknown section 'mailbox\.imapp'"),
+        (VALID + "work:\n  imap: {}\n", r"'work\.imap\.host'"),
+    ],
+)
+def test_files_that_are_refused(tmp_path: Path, text: str, message: str) -> None:
+    with pytest.raises(ConfigError, match=message):
+        load_config(write_config(tmp_path, text), "mailbox")
+
+
+def test_mailboxes_can_share_settings_with_a_yaml_merge(tmp_path: Path) -> None:
+    text = VALID.replace("mailbox:", "mailbox: &base", 1) + "work:\n  <<: *base\n"
+
+    assert load_config(write_config(tmp_path, text), "work").imap.username == "andre"
+
+
+def test_a_mailbox_named_imap_is_not_the_old_layout(tmp_path: Path) -> None:
+    text = VALID.replace("mailbox:", "imap:", 1)
+
+    assert load_config(write_config(tmp_path, text)).mailbox == "imap"
