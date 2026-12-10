@@ -1,8 +1,5 @@
 import builtins
 import imaplib
-import os
-import time
-from collections.abc import Iterator
 from datetime import datetime
 from typing import cast, final
 
@@ -14,26 +11,14 @@ from umail.imap.messages import (
     Message,
     Status,
     delete_messages,
+    fetch_raw_message,
     find_trash_folder,
     get_messages,
+    mark_seen,
     move_messages,
     parse_header,
     search_messages,
 )
-
-
-@pytest.fixture
-def utc() -> Iterator[None]:
-    """Run with TZ=UTC so INTERNALDATE conversion is deterministic."""
-    old = os.environ.get("TZ")
-    os.environ["TZ"] = "UTC"
-    time.tzset()
-    yield
-    if old is None:
-        del os.environ["TZ"]
-    else:
-        os.environ["TZ"] = old
-    time.tzset()
 
 
 def entry(
@@ -74,6 +59,7 @@ class FakeConn:
         self.store_status: str = "OK"
         self.folders: list[bytes] = []
         self.copy_status: str = "OK"
+        self.raw: dict[int, bytes] = {}
 
     def expunge(self) -> tuple[str, list[None]]:
         self.calls.append(("expunge",))
@@ -101,6 +87,12 @@ class FakeConn:
             return "OK", [None]
         wanted = [int(u) for u in args[0].split(",")]
         data: list[object] = []
+        if args[1] == "(BODY.PEEK[])":
+            for uid in wanted:
+                if uid in self.raw:
+                    head = f"{uid} (UID {uid} BODY[] {{{len(self.raw[uid])}}}"
+                    data.extend([(head.encode(), self.raw[uid]), b")"])
+            return "OK", data
         if args[1] == "(UID INTERNALDATE)":  # dates only, no literal
             for uid in wanted:
                 prefix = self.entries[uid][0]
@@ -566,3 +558,36 @@ def test_bodystructure_can_come_after_the_header_literal() -> None:
     result = search_messages(conn_of(fake), "INBOX")
 
     assert result[0].attachments == (("application/pdf", 2),)
+
+
+def test_fetch_raw_message_peeks_and_opens_read_only() -> None:
+    fake = FakeConn([])
+    raw = b"From: a@x.com\r\nSubject: Hi\r\n\r\nBody \xc3\xa9\r\n"
+    fake.raw = {5: raw}
+
+    assert fetch_raw_message(conn_of(fake), "Work", 5) == raw
+    assert fake.calls == [("select", '"Work"', True), ("FETCH", "5", "(BODY.PEEK[])")]
+
+
+def test_fetch_raw_message_unknown_uid() -> None:
+    with pytest.raises(ImapError, match="No message with UID 9 in folder 'INBOX'"):
+        fetch_raw_message(conn_of(FakeConn([])), "INBOX", 9)
+
+
+def test_mark_seen_opens_for_writing_and_sets_the_flag() -> None:
+    fake = FakeConn([])
+
+    mark_seen(conn_of(fake), "Work", 5)
+
+    assert fake.calls == [
+        ("select", '"Work"', False),
+        ("STORE", "5", "+FLAGS.SILENT", "(\\Seen)"),
+    ]
+
+
+def test_mark_seen_failure() -> None:
+    fake = FakeConn([])
+    fake.store_status = "NO"
+
+    with pytest.raises(ImapError, match="Could not mark message 5 as read"):
+        mark_seen(conn_of(fake), "Work", 5)

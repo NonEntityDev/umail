@@ -132,6 +132,33 @@ def get_messages(conn: imaplib.IMAP4, folder: str, uids: list[int]) -> list[Mess
     return [by_uid[uid] for uid in uids]
 
 
+def fetch_raw_message(conn: imaplib.IMAP4, folder: str, uid: int) -> bytes:
+    """Return the complete RFC 822 message, without marking it as read.
+
+    The folder is opened read-only and ``BODY.PEEK[]`` is used, so the
+    ``\\Seen`` flag is not touched.
+    """
+    open_folder(conn, folder, readonly=True)
+    typ, data = conn.uid("FETCH", str(uid), "(BODY.PEEK[])")
+    if typ != "OK":
+        raise ImapError(f"Fetching message {uid} failed")
+    for item in cast(list[object], data):
+        if isinstance(item, tuple):
+            literal = cast(tuple[object, ...], item)[1]
+            if isinstance(literal, bytes):
+                return literal
+    raise ImapError(f"No message with UID {uid} in folder {folder!r}")
+
+
+def mark_seen(conn: imaplib.IMAP4, folder: str, uid: int) -> None:
+    """Set the ``\\Seen`` flag, i.e. mark the message as read."""
+    open_folder(conn, folder, readonly=False)
+    typ, _ = conn.uid("STORE", str(uid), "+FLAGS.SILENT", "(\\Seen)")
+    if typ != "OK":
+        raise ImapError(f"Could not mark message {uid} as read")
+    logger.debug("Marked message %d as read", uid)
+
+
 def find_trash_folder(conn: imaplib.IMAP4) -> str:
     """Return the name of the folder the server marks with ``\\Trash``."""
     for folder in list_folders(conn):

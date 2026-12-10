@@ -3,12 +3,14 @@
 import typer
 
 from umail.email.delete import command as delete
+from umail.email.read import command as read
 from umail.email.search import command as search
 
 app = typer.Typer(help="Work with email messages.", no_args_is_help=True)
 
 search.register(app)
 delete.register(app)
+read.register(app)
 
 
 def register(parent: typer.Typer) -> None:

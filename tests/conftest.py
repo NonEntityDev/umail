@@ -1,4 +1,6 @@
 import logging
+import os
+import time
 from collections.abc import Iterator
 
 import pytest
@@ -12,3 +14,17 @@ def _reset_root_logger() -> Iterator[None]:
     yield
     root.handlers[:] = handlers
     root.setLevel(level)
+
+
+@pytest.fixture
+def utc() -> Iterator[None]:
+    """Run with TZ=UTC so local-time conversions are deterministic."""
+    old = os.environ.get("TZ")
+    os.environ["TZ"] = "UTC"
+    time.tzset()
+    yield
+    if old is None:
+        del os.environ["TZ"]
+    else:
+        os.environ["TZ"] = old
+    time.tzset()
