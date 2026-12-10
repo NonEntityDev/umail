@@ -1,4 +1,5 @@
 import imaplib
+from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
 from typing import cast, final
@@ -7,11 +8,12 @@ import pytest
 
 from tests.helpers import VALID, write_config
 from umail.config import ServerConfig
-from umail.errors import NotFound, Refused, ServerError
-from umail.imap import client, messages
+from umail.errors import InvalidInput, NotFound, Refused, ServerError
+from umail.imap import client, content_search, messages
 from umail.imap.client import ImapError, NotFoundError
 from umail.imap.messages import Message, SortField, SortOrder, Status
 from umail.models import MessageDeletionPlan, MessageSummary, MoveResult
+from umail.search.query import Query
 from umail.services.connection import Connections
 from umail.services.credentials import Credentials
 from umail.services.messages import MessageService
@@ -36,6 +38,7 @@ class World:
         self.log: list[str] = []
         self.logouts = 0
         self.trash: str = "Trash"
+        self.all_folder: str | ImapError = "All Mail"
 
 
 @final
@@ -95,6 +98,32 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
     def delete(_c: imaplib.IMAP4, uids: list[int]) -> None:
         state.log.append(f"delete {uids}")
 
+    def all_mail(_c: imaplib.IMAP4) -> str:
+        state.log.append("find_all")
+        if isinstance(state.all_folder, ImapError):
+            raise state.all_folder
+        return state.all_folder
+
+    def content(
+        _c: imaplib.IMAP4,
+        folder: str,
+        query: Query,
+        limit: int | None = None,
+        sort_by: SortField = SortField.DATE,
+        order: SortOrder = SortOrder.DESC,
+        after: date | None = None,
+        before: date | None = None,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> list[Message]:
+        state.log.append(
+            f"content {folder} {query.text!r} {limit} {sort_by.value} {order.value}"
+            + ("" if after is None else f" after={after}")
+            + ("" if before is None else f" before={before}")
+        )
+        if progress is not None:
+            progress(2, 2)
+        return list(KNOWN.values())
+
     def find(_c: imaplib.IMAP4, path: str, *, hint: bool = True) -> str:
         del hint
         if path == "Nope":
@@ -106,6 +135,8 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
     monkeypatch.setattr(messages, "search_messages", search)
     monkeypatch.setattr(messages, "get_messages", get)
     monkeypatch.setattr(messages, "find_trash_folder", trash)
+    monkeypatch.setattr(messages, "find_all_folder", all_mail)
+    monkeypatch.setattr(content_search, "search_content", content)
     monkeypatch.setattr(messages, "open_folder", open_folder)
     monkeypatch.setattr(messages, "move_messages", move)
     monkeypatch.setattr(messages, "delete_messages", delete)
@@ -253,3 +284,80 @@ def test_one_sided_ranges_are_fine(service: MessageService, world: World) -> Non
     _ = service.list("Work", Status.ALL, None, before=date(2026, 12, 10))
 
     assert world.log == ["search Work all None date desc before=2026-12-10"]
+
+
+def test_prepare_search_without_a_folder_uses_the_all_mail_folder(
+    service: MessageService, world: World
+) -> None:
+    plan = service.prepare_search("  from:andre ", None)
+
+    assert (plan.folder, plan.term) == ("All Mail", "from:andre")
+    assert world.log == ["find_all"]
+    assert world.logouts == 1
+
+
+def test_prepare_search_with_a_folder_does_not_connect(
+    service: MessageService, world: World
+) -> None:
+    plan = service.prepare_search("x", "Work")
+
+    assert plan.folder == "Work"
+    assert world.log == []
+    assert world.logouts == 0
+
+
+def test_prepare_search_without_an_all_folder_is_not_found(
+    service: MessageService, world: World
+) -> None:
+    world.all_folder = NotFoundError("Could not find the All Mail folder; use --folder")
+
+    with pytest.raises(NotFound, match="use --folder"):
+        _ = service.prepare_search("x", None)
+    assert world.logouts == 1
+
+
+@pytest.mark.parametrize("term", ["", "   ", "subject:", "subject:/(/"])
+def test_prepare_search_refuses_a_bad_term_before_connecting(
+    service: MessageService, world: World, term: str
+) -> None:
+    with pytest.raises(InvalidInput):
+        _ = service.prepare_search(term, None)
+    assert world.log == []
+
+
+def test_search_returns_summaries_and_passes_everything_down(
+    service: MessageService, world: World
+) -> None:
+    plan = service.prepare_search("netflix", "Work")
+    seen: list[tuple[int, int]] = []
+
+    result = service.search(
+        plan,
+        3,
+        SortField.SUBJECT,
+        SortOrder.ASC,
+        date(2026, 12, 1),
+        date(2026, 12, 9),
+        lambda done, total: seen.append((done, total)),
+    )
+
+    assert result == (summary(1), summary(2))
+    assert world.log == [
+        "content Work 'netflix' 3 subject asc after=2026-12-01 before=2026-12-09"
+    ]
+    assert seen == [(2, 2)]
+    assert world.logouts == 1
+
+
+def test_search_failures_are_server_errors(
+    service: MessageService, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def failing(*_args: object, **_kwargs: object) -> list[Message]:
+        raise ImapError("Search failed")
+
+    monkeypatch.setattr(content_search, "search_content", failing)
+    plan = service.prepare_search("x", "Work")
+
+    with pytest.raises(ServerError, match="Search failed"):
+        _ = service.search(plan, None)
+    assert world.logouts == 1

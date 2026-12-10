@@ -1,6 +1,8 @@
+import contextlib
+from collections.abc import Generator
 from datetime import date, datetime
 from io import StringIO
-from typing import cast
+from typing import cast, final
 
 import pytest
 from rich.console import Console
@@ -240,6 +242,108 @@ def test_listing_announcement_with_only_one_end(
     assert "before" not in only_after
     assert ", received before \x1b[35m2026-12-01\x1b[0m..." in only_before
     assert "from" not in only_before
+
+
+def searching_text(
+    monkeypatch: pytest.MonkeyPatch,
+    folder: str,
+    term: str,
+    limit: int | None = None,
+    after: date | None = None,
+    before: date | None = None,
+) -> str:
+    buffer = StringIO()
+    console = Console(
+        file=buffer, force_terminal=True, color_system="standard", highlight=False
+    )
+    monkeypatch.setattr(view, "out", console)
+
+    view.show_searching(folder, term, limit, after, before)
+
+    return buffer.getvalue()
+
+
+def test_searching_announcement_colours_the_folder_and_the_term(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shown = searching_text(monkeypatch, "All Mail", "from:andre")
+
+    assert shown == (
+        "Searching emails on \x1b[35mAll Mail\x1b[0m"
+        + ' for "\x1b[35mfrom:andre\x1b[0m"...\n\n'
+    )
+
+
+def test_searching_announcement_with_a_limit_and_a_range(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shown = searching_text(
+        monkeypatch, "INBOX", "x", 20, date(2026, 12, 1), date(2026, 12, 10)
+    )
+
+    assert shown == (
+        "Searching up to \x1b[35m20\x1b[0m emails on \x1b[35mINBOX\x1b[0m"
+        + ' for "\x1b[35mx\x1b[0m", received from \x1b[35m2026-12-01\x1b[0m'
+        + " before \x1b[35m2026-12-10\x1b[0m...\n\n"
+    )
+
+
+def test_a_term_with_markup_is_shown_literally(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    view.show_searching("All Mail", "subject:[bold]x[/]")
+
+    assert capsys.readouterr().out == (
+        'Searching emails on All Mail for "subject:[bold]x[/]"...\n\n'
+    )
+
+
+def test_searching_without_a_terminal_is_silent_and_progress_is_a_no_op(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with view.searching() as progress:
+        progress(1, 2)
+
+    assert capsys.readouterr().out == ""
+
+
+@final
+class StubStatus:
+    def __init__(self, events: list[str]) -> None:
+        self.events = events
+
+    def update(self, message: str) -> None:
+        self.events.append(f"update {message}")
+
+
+@final
+class StubConsole:
+    is_terminal = True
+
+    def __init__(self) -> None:
+        self.events: list[str] = []
+
+    @contextlib.contextmanager
+    def status(self, message: str, *, spinner: str) -> Generator[StubStatus]:
+        self.events.append(f"start {message} {spinner}")
+        yield StubStatus(self.events)
+        self.events.append("stop")
+
+
+def test_searching_on_a_terminal_shows_a_spinner_with_the_progress(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stub = StubConsole()
+    monkeypatch.setattr(view, "out", stub)
+
+    with view.searching() as progress:
+        progress(20, 413)
+
+    assert stub.events == [
+        "start Searching... dots",
+        "update Searching... 20 of 413 messages",
+        "stop",
+    ]
 
 
 def moved_console(monkeypatch: pytest.MonkeyPatch) -> StringIO:

@@ -9,10 +9,12 @@ from umail.email.move import command as move
 from umail.email.new import command as new
 from umail.email.read import command as read
 from umail.email.reply import command as reply
+from umail.email.search_emails import command as search_emails
 
 app = typer.Typer(help="Work with email messages.", no_args_is_help=True)
 
 list_emails.register(app)
+search_emails.register(app)
 delete.register(app)
 read.register(app)
 new.register(app)

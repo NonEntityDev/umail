@@ -56,6 +56,13 @@ def setup_no_folders_found(world: World) -> None:
     world.folders = []
 
 
+def setup_no_all_folder(world: World) -> None:
+    world.all_folder = ImapError(
+        "Could not find the All Mail folder (no folder has the \\All attribute); "
+        + "use --folder to say which folder to search"
+    )
+
+
 def setup_no_messages(world: World) -> None:
     world.found = []
 
@@ -254,6 +261,40 @@ SCENARIOS = [
     ),
     Scenario("search_other_folder", ("email", "list", "-f", "Work")),
     Scenario("search_none", ("email", "list"), setup=setup_no_messages),
+    # email search
+    Scenario("content_search_free_text", ("email", "search", "netflix")),
+    Scenario(
+        "content_search_field_wildcard_in_a_folder",
+        ("email", "search", "subject:*netflix*", "--folder", "Work", "-n", "1"),
+    ),
+    Scenario(
+        "content_search_regex_with_range_and_sort",
+        (
+            "email",
+            "search",
+            "from:/^an+a@/",
+            "--after",
+            "2026-12-01",
+            "--before",
+            "2026-12-10",
+            "--sort-by",
+            "subject",
+            "--order",
+            "asc",
+        ),
+    ),  # fmt: skip
+    Scenario(
+        "content_search_nothing_found",
+        ("email", "search", "zzz"),
+        setup=setup_no_messages,
+    ),
+    Scenario("content_search_bad_regex", ("email", "search", "subject:/(/")),
+    Scenario("content_search_empty_term", ("email", "search", " ")),
+    Scenario(
+        "content_search_without_an_all_folder",
+        ("email", "search", "x"),
+        setup=setup_no_all_folder,
+    ),
     # email delete
     Scenario("delete_to_trash_confirmed", ("email", "delete", "103"), "y\n"),
     Scenario("delete_declined", ("email", "delete", "103"), "n\n"),

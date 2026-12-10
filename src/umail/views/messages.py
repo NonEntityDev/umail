@@ -1,6 +1,7 @@
 """How messages and what happens to them are shown."""
 
-from collections.abc import Sequence
+import contextlib
+from collections.abc import Callable, Generator, Sequence
 from datetime import date, datetime
 
 from rich import box
@@ -93,15 +94,40 @@ def show_listing(
     before: date | None = None,
 ) -> None:
     """Announce what is about to be listed, with the filters in effect."""
-    text = Text("Listing ")
+    text = _emails_on("Listing", folder, limit)
+    text.append(" with status ")
+    text.append(status, style=HIGHLIGHT_STYLE)
+    _announce(text, after, before)
+
+
+def show_searching(
+    folder: str,
+    term: str,
+    limit: int | None = None,
+    after: date | None = None,
+    before: date | None = None,
+) -> None:
+    """Announce what is about to be searched for, and where."""
+    text = _emails_on("Searching", folder, limit)
+    text.append(' for "')
+    text.append(term, style=HIGHLIGHT_STYLE)
+    text.append('"')
+    _announce(text, after, before)
+
+
+def _emails_on(verb: str, folder: str, limit: int | None) -> Text:
+    text = Text(f"{verb} ")
     if limit is not None:
         text.append("up to ")
         text.append(str(limit), style=HIGHLIGHT_STYLE)
         text.append(" ")
     text.append("emails on ")
     text.append(folder, style=HIGHLIGHT_STYLE)
-    text.append(" with status ")
-    text.append(status, style=HIGHLIGHT_STYLE)
+    return text
+
+
+def _announce(text: Text, after: date | None, before: date | None) -> None:
+    """Finish an announcement with the date range, print it and a blank line."""
     if after is not None or before is not None:
         text.append(", received")
     if after is not None:
@@ -113,6 +139,21 @@ def show_listing(
     text.append("...")
     out.print(text, soft_wrap=True)
     out.print()
+
+
+@contextlib.contextmanager
+def searching() -> Generator[Callable[[int, int], None]]:
+    """Show a spinner with the progress while searching (on a terminal only).
+
+    Yields the function to call with ``(messages looked at, messages in all)``.
+    """
+    if not out.is_terminal:
+        yield lambda done, total: None
+        return
+    with out.status("Searching...", spinner="dots") as status:
+        yield lambda done, total: status.update(
+            f"Searching... {done} of {total} messages"
+        )
 
 
 def show_messages(messages: Sequence[MessageSummary]) -> None:

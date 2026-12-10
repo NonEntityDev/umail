@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from umail.compose.draft import Draft
+from umail.search.query import Query
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,16 @@ class MessageSummary:
     unread: bool = False
     attachments: tuple[tuple[str, int], ...] = ()
     """Attachments as ``(mime type, count)`` pairs, most frequent first."""
+
+
+@dataclass(frozen=True)
+class SearchPlan:
+    """What is about to be searched: where, and for what."""
+
+    folder: str
+    term: str
+    """The search term as typed (trimmed)."""
+    query: Query = field(repr=False, compare=False)
 
 
 @dataclass(frozen=True)

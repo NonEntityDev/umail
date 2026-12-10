@@ -22,6 +22,7 @@ from umail.imap.client import (
     NotFoundError,
     RefusedError,
 )
+from umail.search.query import QueryError
 from umail.smtp.client import SendError
 
 
@@ -34,7 +35,7 @@ def translate(error: Exception) -> MailboxError:
         return AlreadyExists(message)
     if isinstance(error, RefusedError):
         return Refused(message)
-    if isinstance(error, InvalidNameError | DraftError):
+    if isinstance(error, InvalidNameError | DraftError | QueryError):
         return InvalidInput(message)
     if isinstance(error, ImapError):
         return ServerError(message)
@@ -52,5 +53,5 @@ def translated() -> Generator[None]:
         yield
     except MailboxError:
         raise
-    except (ImapError, SendError, ConfigError, DraftError) as e:
+    except (ImapError, SendError, ConfigError, DraftError, QueryError) as e:
         raise translate(e) from e

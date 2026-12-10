@@ -1,0 +1,10 @@
+exit: 0
+--- stdout ---
+Searching emails on All Mail for "zzz"...
+
+No messages found.
+
+--- stderr ---
+
+--- lower layers ---
+search_content All Mail field=any value='zzz' limit=None sort=date desc

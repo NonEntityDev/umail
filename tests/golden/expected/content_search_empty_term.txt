@@ -1,0 +1,6 @@
+exit: 1
+--- stdout ---
+
+--- stderr ---
+Error: The search term is empty
+

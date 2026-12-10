@@ -96,6 +96,13 @@ class FakeConn:
                     head = f"{uid} (UID {uid} BODY[] {{{len(self.raw[uid])}}}"
                     data.extend([(head.encode(), self.raw[uid]), b")"])
             return "OK", data
+        if args[1] == "(BODY.PEEK[HEADER])":
+            for uid in wanted:
+                if uid in self.raw:
+                    block = self.raw[uid].split(b"\r\n\r\n")[0] + b"\r\n\r\n"
+                    intro = f"{uid} (UID {uid} BODY[HEADER] {{{len(block)}}}"
+                    data.extend([(intro.encode(), block), b")"])
+            return "OK", data
         if args[1] == "(UID INTERNALDATE)":  # dates only, no literal
             for uid in wanted:
                 prefix = self.entries[uid][0]

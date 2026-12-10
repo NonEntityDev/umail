@@ -1,18 +1,20 @@
 """Message actions: list, delete (to Trash or for good), move."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import date
 from typing import final
 
 from umail.errors import Refused
-from umail.imap import client, messages
+from umail.imap import client, content_search, messages
 from umail.imap.messages import Message, SortField, SortOrder, Status
 from umail.models import (
     MessageDeletionPlan,
     MessageSummary,
     MoveResult,
     RawMessage,
+    SearchPlan,
 )
+from umail.search.query import parse_query
 from umail.services.connection import Connections
 from umail.services.translate import translated
 
@@ -65,6 +67,49 @@ class MessageService:
                 order=order,
                 after=after,
                 before=before,
+            )
+        return tuple(_summary(m) for m in found)
+
+    def prepare_search(self, term: str, folder: str | None) -> SearchPlan:
+        """Understand ``term`` and decide where to search.
+
+        Without ``folder`` that is the one the server marks ``\\All``. Raises
+        ``InvalidInput`` for a term that makes no sense, and ``NotFound`` if there is
+        no such folder, before anything is searched.
+        """
+        with translated():
+            query = parse_query(term)
+        if folder is None:
+            with translated(), self._connections.open() as conn:
+                folder = messages.find_all_folder(conn)
+        return SearchPlan(folder, query.text, query)
+
+    def search(
+        self,
+        plan: SearchPlan,
+        limit: int | None,
+        sort_by: SortField = SortField.DATE,
+        order: SortOrder = SortOrder.DESC,
+        after: date | None = None,
+        before: date | None = None,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> tuple[MessageSummary, ...]:
+        """The messages of the planned folder that match the planned term.
+
+        Sorted like :meth:`list`, with the same ``limit`` and date range.
+        ``progress(done, total)`` is called as the messages are looked at.
+        """
+        with translated(), self._connections.open() as conn:
+            found = content_search.search_content(
+                conn,
+                plan.folder,
+                plan.query,
+                limit,
+                sort_by=sort_by,
+                order=order,
+                after=after,
+                before=before,
+                progress=progress,
             )
         return tuple(_summary(m) for m in found)
 

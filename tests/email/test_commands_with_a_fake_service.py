@@ -1,6 +1,6 @@
 """list, delete and move only validate, orchestrate and show."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
@@ -12,8 +12,14 @@ from typer.testing import CliRunner
 
 from tests.helpers import VALID, write_config
 from umail.cli import app
-from umail.errors import NotFound, Refused
-from umail.models import MessageDeletionPlan, MessageSummary, MoveResult
+from umail.errors import InvalidInput, NotFound, Refused
+from umail.models import (
+    MessageDeletionPlan,
+    MessageSummary,
+    MoveResult,
+    SearchPlan,
+)
+from umail.search.query import parse_query
 from umail.services import container
 from umail.services.container import Services
 from umail.services.messages import SortField, SortOrder, Status
@@ -27,6 +33,7 @@ ONE = MessageSummary(7, datetime(2026, 12, 10, 9, 30), "Hi", "a@x.com", True)
 class FakeMessages:
     calls: list[str] = field(default_factory=lambda: [])
     error: Exception | None = None
+    results: tuple[MessageSummary, ...] = (ONE,)
 
     def list(
         self,
@@ -44,6 +51,32 @@ class FakeMessages:
             + ("" if before is None else f" before={before}")
         )
         return (ONE,)
+
+    def prepare_search(self, term: str, folder: str | None) -> SearchPlan:
+        self.calls.append(f"prepare {term!r} {folder}")
+        if self.error:
+            raise self.error
+        return SearchPlan(folder or "All Mail", term.strip(), parse_query("x"))
+
+    def search(
+        self,
+        plan: SearchPlan,
+        limit: int | None,
+        sort_by: SortField,
+        order: SortOrder,
+        after: date | None,
+        before: date | None,
+        progress: Callable[[int, int], None] | None,
+    ) -> tuple[MessageSummary, ...]:
+        self.calls.append(
+            f"search {plan.folder} {plan.term!r} {limit} {sort_by.value} "
+            + order.value
+            + ("" if after is None else f" after={after}")
+            + ("" if before is None else f" before={before}")
+        )
+        if progress is not None:
+            progress(1, 1)
+        return self.results
 
     def plan_deletion(
         self, folder: str, uids: Sequence[int], *, hard: bool
@@ -224,3 +257,87 @@ def test_list_announces_folder_and_status(tmp_path: Path, fake: FakeMessages) ->
     assert code == 0
     assert " from " not in stdout.splitlines()[0]
     assert fake.calls == ["list INBOX unread None date desc"]
+
+
+def test_search_announces_the_folder_and_term_then_shows_the_table(
+    tmp_path: Path, fake: FakeMessages
+) -> None:
+    code, stdout, _ = invoke(tmp_path, "search", "  netflix ")
+
+    assert code == 0
+    assert stdout.startswith('Searching emails on All Mail for "netflix"...\n\n')
+    assert "Dec, 10th of 2026 - 09:30am" in stdout
+    assert fake.calls == [
+        "prepare '  netflix ' None",
+        "search All Mail 'netflix' None date desc",
+    ]
+
+
+def test_search_passes_every_option(tmp_path: Path, fake: FakeMessages) -> None:
+    code, stdout, _ = invoke(
+        tmp_path,
+        "search", "from:andre", "-f", "Work/Clients", "-n", "5",
+        "--sort-by", "from", "--order", "asc",
+        "--after", "2026-12-01", "--before", "2026-12-10",
+    )  # fmt: skip
+
+    assert code == 0
+    assert stdout.startswith(
+        'Searching up to 5 emails on Work/Clients for "from:andre", '
+        + "received from 2026-12-01 before 2026-12-10...\n\n"
+    )
+    assert fake.calls == [
+        "prepare 'from:andre' Work/Clients",
+        "search Work/Clients 'from:andre' 5 from asc"
+        + " after=2026-12-01 before=2026-12-10",
+    ]
+
+
+def test_search_with_nothing_found(tmp_path: Path, fake: FakeMessages) -> None:
+    fake.results = ()
+
+    code, stdout, _ = invoke(tmp_path, "search", "zzz")
+
+    assert code == 0
+    assert stdout.endswith("No messages found.\n")
+
+
+def test_search_needs_a_term(tmp_path: Path, fake: FakeMessages) -> None:
+    code, _, _ = invoke(tmp_path, "search")
+
+    assert code == 2
+    assert fake.calls == []
+
+
+def test_search_errors_are_the_error_line_and_nothing_is_announced(
+    tmp_path: Path, fake: FakeMessages
+) -> None:
+    fake.error = InvalidInput("The search term is empty")
+
+    code, stdout, stderr = invoke(tmp_path, "search", " ")
+
+    assert (code, stdout) == (1, "")
+    assert stderr == "Error: The search term is empty\n"
+    assert fake.calls == ["prepare ' ' None"]
+
+
+def test_search_refuses_an_empty_date_range_first(
+    tmp_path: Path, fake: FakeMessages
+) -> None:
+    code, stdout, stderr = invoke(
+        tmp_path, "search", "x", "--after", "2026-12-10", "--before", "2026-12-10"
+    )
+
+    assert (code, stdout) == (1, "")
+    assert "Empty date range" in stderr
+    assert fake.calls == []
+
+
+@pytest.mark.parametrize("args", [("--sort-by", "size"), ("--order", "up")])
+def test_search_refuses_unknown_sort_values(
+    tmp_path: Path, fake: FakeMessages, args: tuple[str, ...]
+) -> None:
+    code, _, _ = invoke(tmp_path, "search", "x", *args)
+
+    assert code == 2
+    assert fake.calls == []

@@ -19,6 +19,7 @@ from umail.imap.client import (
     NotFoundError,
     RefusedError,
 )
+from umail.search.query import QueryError
 from umail.services.translate import translate, translated
 from umail.smtp.client import SendError
 
@@ -34,6 +35,7 @@ from umail.smtp.client import SendError
         (SendError("a"), SendFailed),
         (ConfigError("a"), ConfigurationError),
         (DraftError("a"), InvalidInput),
+        (QueryError("a"), InvalidInput),
     ],
 )
 def test_translate_maps_the_type_and_keeps_the_message(

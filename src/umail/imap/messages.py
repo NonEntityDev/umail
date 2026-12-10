@@ -29,7 +29,7 @@ _SUMMARY_ITEMS = (
     "(UID FLAGS INTERNALDATE BODYSTRUCTURE "
     + "BODY.PEEK[HEADER.FIELDS (SUBJECT FROM)])"
 )
-_UID_RE = re.compile(rb"\bUID (\d+)")
+UID_RE = re.compile(rb"\bUID (\d+)")
 _FLAGS_RE = re.compile(rb"\bFLAGS \(([^)]*)\)")
 
 
@@ -95,12 +95,12 @@ _MONTHS = (
 )  # fmt: skip
 
 
-def _imap_date(day: date) -> str:
+def imap_date(day: date) -> str:
     """``day`` as an IMAP date (``01-Dec-2026``), always with English months."""
     return f"{day.day:02d}-{_MONTHS[day.month - 1]}-{day.year}"
 
 
-def _search_uids(conn: imaplib.IMAP4, *criteria: str) -> list[int]:
+def search_uids(conn: imaplib.IMAP4, *criteria: str) -> list[int]:
     typ, data = conn.uid("SEARCH", *criteria)
     if typ != "OK":
         raise ImapError("Search failed")
@@ -146,19 +146,19 @@ def search_messages(
     if sender is not None:
         criteria += ["FROM", _quote_search_text(sender)]
     if after is not None:
-        criteria += ["SINCE", _imap_date(after)]
+        criteria += ["SINCE", imap_date(after)]
     if before is not None:
-        criteria += ["BEFORE", _imap_date(before)]
-    uids = _search_uids(conn, *criteria)
+        criteria += ["BEFORE", imap_date(before)]
+    uids = search_uids(conn, *criteria)
     logger.debug("Found %d %s messages in %r", len(uids), status, folder)
     descending = order is SortOrder.DESC
     if limit is not None and len(uids) > limit and sort_by is SortField.DATE:
         uids = _edge_uids(conn, uids, limit, newest=descending)
-    found = _fetch_messages(conn, uids)
-    return sorted(found, key=_sort_key(sort_by), reverse=descending)[:limit]
+    found = fetch_messages(conn, uids)
+    return sorted(found, key=sort_key(sort_by), reverse=descending)[:limit]
 
 
-def _sort_key(sort_by: SortField) -> Callable[[Message], tuple[object, ...]]:
+def sort_key(sort_by: SortField) -> Callable[[Message], tuple[object, ...]]:
     def key(message: Message) -> tuple[object, ...]:
         tail = (message.received, message.uid)
         match sort_by:
@@ -176,21 +176,7 @@ def _edge_uids(
     conn: imaplib.IMAP4, uids: list[int], limit: int, *, newest: bool
 ) -> list[int]:
     """Pick the ``limit`` newest (or oldest) UIDs, fetching only dates."""
-    stamped: list[tuple[float, int]] = []
-    for chunk in _chunks(uids):
-        typ, data = conn.uid("FETCH", _uid_set(chunk), "(UID INTERNALDATE)")
-        if typ != "OK":
-            raise ImapError("Fetching message dates failed")
-        for item in cast(list[object], data):
-            line: object = (
-                cast(tuple[object, ...], item)[0] if isinstance(item, tuple) else item
-            )
-            if not isinstance(line, bytes):
-                continue
-            uid = _UID_RE.search(line)
-            stamp = imaplib.Internaldate2tuple(line)
-            if uid is not None and stamp is not None:
-                stamped.append((time.mktime(stamp), int(uid[1])))
+    stamped = received_stamps(conn, uids)
     stamped.sort(reverse=newest)
     logger.debug(
         "Keeping the %s %d of %d messages",
@@ -201,6 +187,26 @@ def _edge_uids(
     return [uid for _, uid in stamped[:limit]]
 
 
+def received_stamps(conn: imaplib.IMAP4, uids: list[int]) -> list[tuple[float, int]]:
+    """``(received time, uid)`` of each of ``uids``, fetching only the dates."""
+    stamped: list[tuple[float, int]] = []
+    for chunk in chunks(uids):
+        typ, data = conn.uid("FETCH", uid_set(chunk), "(UID INTERNALDATE)")
+        if typ != "OK":
+            raise ImapError("Fetching message dates failed")
+        for item in cast(list[object], data):
+            line: object = (
+                cast(tuple[object, ...], item)[0] if isinstance(item, tuple) else item
+            )
+            if not isinstance(line, bytes):
+                continue
+            uid = UID_RE.search(line)
+            stamp = imaplib.Internaldate2tuple(line)
+            if uid is not None and stamp is not None:
+                stamped.append((time.mktime(stamp), int(uid[1])))
+    return stamped
+
+
 def get_messages(conn: imaplib.IMAP4, folder: str, uids: list[int]) -> list[Message]:
     """Return the summaries of ``uids``, in the given order.
 
@@ -208,7 +214,7 @@ def get_messages(conn: imaplib.IMAP4, folder: str, uids: list[int]) -> list[Mess
     :class:`ImapError` naming all the missing ones is raised.
     """
     open_folder(conn, folder, readonly=False)
-    by_uid = {m.uid: m for m in _fetch_messages(conn, uids)}
+    by_uid = {m.uid: m for m in fetch_messages(conn, uids)}
     missing = [uid for uid in uids if uid not in by_uid]
     if missing:
         noun = "UID" if len(missing) == 1 else "UIDs"
@@ -253,6 +259,17 @@ def mark_answered(conn: imaplib.IMAP4, folder: str, uid: int) -> None:
     logger.debug("Marked message %d as answered", uid)
 
 
+def find_all_folder(conn: imaplib.IMAP4) -> str:
+    """Return the name of the folder the server marks with ``\\All``."""
+    for folder in list_folders(conn):
+        if "\\all" in (flag.lower() for flag in folder.flags):
+            return folder.name
+    raise NotFoundError(
+        "Could not find the All Mail folder (no folder has the \\All attribute); "
+        + "use --folder to say which folder to search"
+    )
+
+
 def find_trash_folder(conn: imaplib.IMAP4) -> str:
     """Return the name of the folder the server marks with ``\\Trash``."""
     for folder in list_folders(conn):
@@ -270,8 +287,8 @@ def move_messages(conn: imaplib.IMAP4, uids: list[int], destination: str) -> Non
     Each batch is copied first and removed from the source only if the copy
     worked, so a failure can leave duplicates but never loses a message.
     """
-    for chunk in _chunks(uids):
-        typ, _ = conn.uid("COPY", _uid_set(chunk), quote_mailbox(destination))
+    for chunk in chunks(uids):
+        typ, _ = conn.uid("COPY", uid_set(chunk), quote_mailbox(destination))
         if typ != "OK":
             raise ImapError(f"Could not copy {_describe(chunk)} to {destination!r}")
         delete_messages(conn, chunk)
@@ -286,23 +303,23 @@ def delete_messages(conn: imaplib.IMAP4, uids: list[int]) -> None:
     plain ``EXPUNGE``, which would also remove every other message flagged
     ``\\Deleted`` in the folder, so that is refused if there are any.
     """
-    for chunk in _chunks(uids):
+    for chunk in chunks(uids):
         _delete_chunk(conn, chunk)
     logger.debug("Deleted %d message(s)", len(uids))
 
 
 def _delete_chunk(conn: imaplib.IMAP4, uids: list[int]) -> None:
-    uid_set = _uid_set(uids)
-    typ, _ = conn.uid("STORE", uid_set, "+FLAGS.SILENT", "(\\Deleted)")
+    wanted = uid_set(uids)
+    typ, _ = conn.uid("STORE", wanted, "+FLAGS.SILENT", "(\\Deleted)")
     if typ != "OK":
         raise ImapError(f"Could not mark {_describe(uids)} as deleted")
 
     if "UIDPLUS" in conn.capabilities:
-        typ, _ = conn.uid("EXPUNGE", uid_set)
+        typ, _ = conn.uid("EXPUNGE", wanted)
     else:
-        others = [u for u in _search_uids(conn, "DELETED") if u not in uids]
+        others = [u for u in search_uids(conn, "DELETED") if u not in uids]
         if others:
-            _ = conn.uid("STORE", uid_set, "-FLAGS.SILENT", "(\\Deleted)")
+            _ = conn.uid("STORE", wanted, "-FLAGS.SILENT", "(\\Deleted)")
             raise ImapError(
                 f"The server does not support UID EXPUNGE and {len(others)} other "
                 + "message(s) in the folder are already marked as deleted; "
@@ -313,27 +330,27 @@ def _delete_chunk(conn: imaplib.IMAP4, uids: list[int]) -> None:
         raise ImapError(f"Could not expunge {_describe(uids)}")
 
 
-def _chunks(uids: list[int]) -> Iterator[list[int]]:
-    for start in range(0, len(uids), FETCH_CHUNK_SIZE):
-        yield uids[start : start + FETCH_CHUNK_SIZE]
+def chunks(uids: list[int], size: int = FETCH_CHUNK_SIZE) -> Iterator[list[int]]:
+    for start in range(0, len(uids), size):
+        yield uids[start : start + size]
 
 
-def _uid_set(uids: list[int]) -> str:
+def uid_set(uids: list[int]) -> str:
     return ",".join(map(str, uids))
 
 
 def _describe(uids: list[int]) -> str:
     if len(uids) == 1:
         return f"message {uids[0]}"
-    return f"messages {_uid_set(uids)}"
+    return f"messages {uid_set(uids)}"
 
 
-def _fetch_messages(conn: imaplib.IMAP4, uids: list[int]) -> list[Message]:
+def fetch_messages(conn: imaplib.IMAP4, uids: list[int]) -> list[Message]:
     messages: list[Message] = []
-    for chunk in _chunks(uids):
+    for chunk in chunks(uids):
         typ, fetched = conn.uid(
             "FETCH",
-            _uid_set(chunk),
+            uid_set(chunk),
             _SUMMARY_ITEMS,
         )
         if typ != "OK":
@@ -360,7 +377,7 @@ def _parse_fetch(items: object) -> Iterator[Message]:
             continue
         following = entries[index + 1] if index + 1 < len(entries) else b""
         trailing = following if isinstance(following, bytes) else b""
-        uid = _UID_RE.search(prefix) or _UID_RE.search(trailing)
+        uid = UID_RE.search(prefix) or UID_RE.search(trailing)
         stamp = imaplib.Internaldate2tuple(prefix)
         if uid is None or stamp is None:
             logger.warning("Ignoring unparseable FETCH response: %r", prefix)

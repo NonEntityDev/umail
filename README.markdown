@@ -16,7 +16,8 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 | `umail folder create PATH` | Create a folder and its missing parents ([section 3](#3-list-create-rename-and-delete-folders)). |
 | `umail folder delete PATH` | Delete a folder and its messages, after confirming ([section 3](#3-list-create-rename-and-delete-folders)). |
 | `umail folder rename PATH NEW_PATH` | Rename a folder or move it to another parent, with its subfolders ([section 3](#3-list-create-rename-and-delete-folders)). |
-| `umail email list` | List messages, newest first by default, unread by default; filter by folder and status, sort by date, sender or subject ([section 4](#4-list-emails)). |
+| `umail email list` | List messages, newest first by default, unread by default; filter by folder, status and received dates, sort by date, sender or subject ([section 4](#4-list-and-search-emails)). |
+| `umail email search TERM` | Find messages by sender, recipients, subject, body or attachments, in the All Mail folder by default ([section 4](#4-list-and-search-emails)). |
 | `umail email move UID... FOLDER` | Move messages to another folder ([section 5](#5-delete-and-move-emails)). |
 | `umail email delete UID...` | Move messages to Trash, or `--hard` delete them ([section 5](#5-delete-and-move-emails)). |
 | `umail email read UID` | Open a message in `$EDITOR` and mark it as read ([section 6](#6-read-an-email)). |
@@ -39,6 +40,7 @@ umail folder create Work/Clients   # make a new one
 umail folder rename Work/Clients Work/Customers   # change its name
 umail folder delete Work/Customers   # remove it again, after confirming
 umail email list                   # what is unread; note the UIDs
+umail email search netflix         # find mail about it, in all your mail
 umail email read 123               # read it (Vim: :w ~/notes/ to keep a copy)
 umail attachment list 123          # which files does it carry
 umail attachment save 123 "Budget 2027.pdf" ~/Downloads   # keep one of them
@@ -307,7 +309,7 @@ so one command does both. The folder names are shown in purple.
 - There is **no confirmation**: renaming loses nothing and can be undone by
   renaming back.
 
-## 4. List emails
+## 4. List and search emails
 
 ```sh
 poetry run python -m umail email list                      # unread messages in INBOX
@@ -333,8 +335,8 @@ The options combine: `--status all --limit 5` lists the five newest messages,
 read or not, and `--order asc --limit 5` the five oldest. The limit is applied
 after sorting, as on a page of a web list. Messages with the same sender or
 subject (upper and lower case count as the same) are ordered by date, then UID,
-in the direction you chose. `email list` only filters by folder, status and
-count; a command to search by sender, subject and the like is planned.
+in the direction you chose. `email list` only filters by folder, status, received
+dates and count; to find messages by what they say, use `email search` (below).
 
 **Date range.** `--after` and `--before` together are a "between": the first day
 is in and the last day is out, so `--after 2026-12-01 --before 2026-12-08` is the
@@ -406,6 +408,83 @@ inside a folder and is not reused, unlike the sequence number, which shifts when
 mail is deleted. A message is therefore identified by its folder plus its UID.
 The `Message-ID` header is also unique, but it is not guaranteed to be present
 and the server cannot use it as a key.
+
+### Search emails
+
+```sh
+poetry run python -m umail email search netflix                  # anywhere
+poetry run python -m umail email search from:andre
+poetry run python -m umail email search "subject:*invoice*" --after 2026-01-01
+poetry run python -m umail email search "subject:/^invoice \d+$/" --limit 10
+poetry run python -m umail email search attachment:pdf --folder Work
+```
+
+`email search TERM` finds the messages whose content matches `TERM` and shows
+them in the same table as `email list`, newest first:
+
+```
+Searching up to 10 emails on All Mail for "from:andre"...
+
+UID   Message
+───────────────────────────────────────────────────────
+...
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `TERM` | required | What to look for (see below). |
+| `-f/--folder` | the folder the server marks `\All` | Folder to search. On Proton Bridge that is "All Mail". With a server that has no `\All` folder you must pass `--folder`. |
+| `--after`, `--before` | none | Only messages received in this range of days, as in `email list` (first day in, last day out). |
+| `--sort-by`, `--order` | `date`, `desc` | As in `email list`. |
+| `-n/--limit` | no limit | Show at most this many matches: the first ones in the sort order. |
+
+There is no `--status`: a search looks at read and unread messages alike.
+
+**The term.** It is `text` or `field:text`:
+
+| Field | What it looks at |
+| --- | --- |
+| `from:` | The sender, name and address (`Ana <ana@claro.com.br>`). |
+| `to:` | The `To` recipients. |
+| `cc:` | The `Cc` recipients. |
+| `subject:` | The subject. |
+| `body:` | The text of the message (the HTML is converted to text when there is no plain part). |
+| `attachment:` (or `attachments:`) | The **file names and the MIME types** of the attachments, each one separately (`attachment:pdf` finds `application/pdf` and `report.pdf`). |
+| no field | Any of the above: the message matches if one of them does. |
+
+The text after the colon is matched ignoring upper and lower case, anywhere in
+the field:
+
+| Written as | Means | Example |
+| --- | --- | --- |
+| plain text | that text, as it is | `subject:netflix` |
+| text with `*` or `?` | wildcards: `*` is any text, `?` any one character | `subject:*netflix*`, `attachment:*.xlsx`, `from:ana*@claro.com.br` |
+| text between slashes | a regular expression (Python syntax) | `subject:/net.?flix/`, `subject:/^invoice \d+$/` |
+
+Plain text and wildcards are not anchored (`from:claro` finds `ana@claro.com.br`);
+in a regular expression use `^` and `$` to anchor, which match at the start and the
+end of each line. A word before a colon that is not one of the fields above is
+just text (`http://x.com`, `re: hello`). Write the term in quotes when it has
+spaces or characters the shell would take for itself (`*`, `?`, `\`).
+A term with only a field (`from:`), an invalid regular expression or an empty term
+is refused before anything is searched.
+
+**How it works, and what it costs.** IMAP can only search for plain substrings and
+knows nothing about attachment names, so `umail` downloads the messages and
+matches them itself. The first line says what is being searched; a spinner with
+the number of messages looked at is shown on a terminal while it runs.
+
+- Only the headers are downloaded when the term is about `from:`, `to:`, `cc:`
+  or `subject:`. Anything else (`body:`, `attachment:` or no field) downloads
+  every message in the range.
+- Sorted by date (the default), the messages are looked at from the newest, and
+  the search **stops as soon as `--limit` matches are found**. With `--limit 10`
+  it usually reads a few batches, not the whole folder.
+- Without a limit, or sorted by `from` or `subject`, every message in the range
+  is looked at before the first can be shown.
+- So on a big mailbox, narrow the search with `--after`/`--before` and
+  `--limit`, or use a field. The folder is opened read-only and nothing is
+  marked as read.
 
 ## 5. Delete and move emails
 

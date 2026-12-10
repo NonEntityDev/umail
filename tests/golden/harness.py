@@ -23,10 +23,11 @@ from typer.testing import CliRunner
 from tests.helpers import VALID, write_config
 from umail.cli import app
 from umail.config import ServerConfig
-from umail.imap import client, messages
+from umail.imap import client, content_search, messages
 from umail.imap.client import Folder, FolderRename, FolderToDelete, ImapError
 from umail.imap.messages import Message, SortField, SortOrder, Status
 from umail.infra import editor
+from umail.search.query import Query
 from umail.smtp import client as smtp_client
 
 EXPECTED = Path(__file__).parent / "expected"
@@ -90,6 +91,7 @@ class World:
         default_factory=lambda: FolderRename("Work/Clients", "Archive/Clients", (), 0)
     )
     trash: str | ImapError = "Trash"
+    all_folder: str | ImapError = "All Mail"
     mark_error: ImapError | None = None
     editor_error: editor.EditorError | None = None
     send_error: smtp_client.SendError | None = None
@@ -188,6 +190,33 @@ def install(monkeypatch: pytest.MonkeyPatch, world: World) -> None:
             raise world.rename_result
         return world.rename_result
 
+    def find_all(_conn: imaplib.IMAP4) -> str:
+        if isinstance(world.all_folder, ImapError):
+            raise world.all_folder
+        return world.all_folder
+
+    def search_content(
+        _conn: imaplib.IMAP4,
+        folder: str,
+        query: Query,
+        limit: int | None = None,
+        sort_by: SortField = SortField.DATE,
+        order: SortOrder = SortOrder.DESC,
+        after: date | None = None,
+        before: date | None = None,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> list[Message]:
+        which = "any" if query.field is None else query.field.value
+        world.log.append(
+            f"search_content {folder} field={which} value={query.value!r} "
+            + f"limit={limit} sort={sort_by.value} {order.value}"
+            + ("" if after is None else f" after={after}")
+            + ("" if before is None else f" before={before}")
+        )
+        if progress is not None:
+            progress(len(world.found), len(world.found))
+        return list(world.found)[:limit]
+
     def find_trash(_conn: imaplib.IMAP4) -> str:
         if isinstance(world.trash, ImapError):
             raise world.trash
@@ -250,6 +279,8 @@ def install(monkeypatch: pytest.MonkeyPatch, world: World) -> None:
         (messages, "get_messages", get_messages),
         (messages, "open_folder", open_folder),
         (messages, "find_trash_folder", find_trash),
+        (messages, "find_all_folder", find_all),
+        (content_search, "search_content", search_content),
         (messages, "move_messages", move),
         (messages, "delete_messages", delete),
         (messages, "fetch_raw_message", fetch),
