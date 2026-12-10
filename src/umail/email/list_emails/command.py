@@ -11,6 +11,8 @@ from umail.email.options import (
     BeforeOption,
     LimitOption,
     OrderOption,
+    Output,
+    OutputOption,
     SortByOption,
     date_range,
 )
@@ -33,17 +35,22 @@ def list_emails(
     after: AfterOption = None,
     before: BeforeOption = None,
     limit: LimitOption = None,
+    output: OutputOption = Output.SUMMARY,
 ) -> None:
     """List the messages of a folder, newest first unless sorted otherwise.
 
-    Unread messages are shown in green and read messages in gray.
+    Unread messages are shown in green and read messages in gray. With
+    --output uid only the UIDs are printed, one per line, for other commands.
     """
     services = cast(AppContext, ctx.obj).services()
     start, end = date_range(after, before)
-    view.show_listing(folder, status.value, limit, start, end)
-    view.show_messages(
-        services.messages.list(folder, status, limit, sort_by, order, start, end)
-    )
+    if output is Output.SUMMARY:
+        view.show_listing(folder, status.value, limit, start, end)
+    found = services.messages.list(folder, status, limit, sort_by, order, start, end)
+    if output is Output.UID:
+        view.show_uids(found)
+    else:
+        view.show_messages(found)
 
 
 def register(app: typer.Typer) -> None:

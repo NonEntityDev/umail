@@ -1,6 +1,7 @@
 """Options shared by the commands that list or search messages."""
 
 from datetime import date, datetime
+from enum import StrEnum
 from typing import Annotated
 
 import typer
@@ -9,6 +10,14 @@ from umail.errors import InvalidInput
 from umail.services.messages import SortField, SortOrder
 
 DATE_FORMAT = "%Y-%m-%d"
+
+
+class Output(StrEnum):
+    """What a list or a search prints."""
+
+    SUMMARY = "summary"
+    UID = "uid"
+
 
 SortByOption = Annotated[
     SortField,
@@ -55,6 +64,17 @@ LimitOption = Annotated[
         min=1,
         help="Show at most this many messages (the first ones in the sort order).",
         show_default="no limit",
+    ),
+]
+
+
+OutputOption = Annotated[
+    Output,
+    typer.Option(
+        "--output",
+        case_sensitive=False,
+        help="summary: date, subject, sender and place of each message. "
+        + "uid: only the UIDs, one per line, to pipe into another command.",
     ),
 ]
 

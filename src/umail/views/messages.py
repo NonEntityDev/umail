@@ -181,6 +181,12 @@ def show_messages(messages: Sequence[MessageSummary]) -> None:
     out.print(render_messages(messages))
 
 
+def show_uids(messages: Sequence[MessageSummary]) -> None:
+    """Only the UIDs, one per line (nothing at all when there are none)."""
+    for message in messages:
+        out.print(message.uid, markup=False, highlight=False)
+
+
 def show_deleting(folder: str) -> None:
     """Announce which folder the messages are deleted from."""
     text = Text.assemble("Deleting emails from ", (folder, HIGHLIGHT_STYLE), "...")

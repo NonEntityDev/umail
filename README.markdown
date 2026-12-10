@@ -2,10 +2,11 @@
 
 A simple CLI utility to read, reply and forward emails from IMAP accounts.
 
-> Status: early development. Today it can create its configuration file, list
-> the folders of an IMAP account, search emails, move them to Trash or delete
-> them, list their attachments, read them in your editor (as a Markdown note, ready for Obsidian) and
-> write, send, reply to and forward emails.
+> Status: early development. Today it can create its configuration file, list,
+> create, rename and delete the folders of an IMAP account, list and search
+> emails, move them to another folder or to Trash or delete them, list and save
+> their attachments, read them in your editor (as a Markdown note, ready for
+> Obsidian) and write, send, reply to and forward emails.
 
 ## Commands at a glance
 
@@ -53,20 +54,39 @@ umail email forward 123 --to bob@x.com    # pass an email on
 
 ## Install
 
-Requires Python 3.14 or newer and [Poetry](https://python-poetry.org/).
+Requires Python 3.14 or newer. The command you type is just `umail`.
+
+**For everyday use**, install it with [pipx](https://pipx.pypa.io/), which keeps
+it in its own environment and puts `umail` in `~/.local/bin`:
+
+```sh
+pipx install umail                       # once it is published
+pipx install dist/umail-0.1.0-py3-none-any.whl   # or from a wheel you built
+pipx install .                           # or from a clone of the repository
+umail --help
+```
+
+`pip install --user umail` also puts `umail` in `~/.local/bin`. A plain
+`pip install umail` inside a virtual environment puts it in that environment's
+`bin/` folder, so activate the environment to use it. Make sure `~/.local/bin` is
+on your `PATH` (it normally is on Fedora and Ubuntu; otherwise add
+`export PATH="$HOME/.local/bin:$PATH"` to your shell's startup file).
+`python -m umail ...` works too, wherever the package is installed.
+
+**For development**, from a clone, with [Poetry](https://python-poetry.org/):
 
 ```sh
 poetry install
-poetry run python -m umail --help
+poetry run umail --help
 ```
 
-`umail` is also installed as a console script, so `poetry run umail ...` works
-the same way as `poetry run python -m umail ...`.
+The examples in this document use `umail ...`; when working from a clone, put
+`poetry run` before it.
 
 ## 1. Create the settings file
 
 ```sh
-poetry run python -m umail config init
+umail config init
 ```
 
 This writes `~/.umail.yaml` with every expected attribute and placeholder
@@ -181,7 +201,7 @@ Notes:
 ## 3. List, create, rename and delete folders
 
 ```sh
-poetry run python -m umail folder list
+umail folder list
 ```
 
 This connects to the `imap` server from the settings file, logs in using the
@@ -211,9 +231,9 @@ shown as a single `Error: ...` line with exit code 1.
 ### Create a folder
 
 ```sh
-poetry run python -m umail folder create Work                 # top level
-poetry run python -m umail folder create Work/Clients/Acme    # nested
-poetry run python -m umail folder create "Contas/Faturação"   # accents are fine
+umail folder create Work                 # top level
+umail folder create Work/Clients/Acme    # nested
+umail folder create "Contas/Faturação"   # accents are fine
 ```
 
 ```
@@ -243,9 +263,9 @@ Each folder name is shown in purple.
 ### Delete a folder
 
 ```sh
-poetry run python -m umail folder delete Folders/Receipts
-poetry run python -m umail folder delete Work --recursive      # and its subfolders
-poetry run python -m umail folder delete Folders/Old --force   # no question
+umail folder delete Folders/Receipts
+umail folder delete Work --recursive      # and its subfolders
+umail folder delete Folders/Old --force   # no question
 ```
 
 ```
@@ -277,9 +297,9 @@ so move anything you want to keep first with `umail email move`.
 ### Rename or move a folder
 
 ```sh
-poetry run python -m umail folder rename Work/Clients Work/Customers   # rename
-poetry run python -m umail folder rename Work/Clients Archive/Clients  # move
-poetry run python -m umail folder rename Work/Clients Archive/2026/Clients
+umail folder rename Work/Clients Work/Customers   # rename
+umail folder rename Work/Clients Archive/Clients  # move
+umail folder rename Work/Clients Archive/2026/Clients
 ```
 
 ```
@@ -312,13 +332,13 @@ so one command does both. The folder names are shown in purple.
 ## 4. List and search emails
 
 ```sh
-poetry run python -m umail email list                      # unread messages in INBOX
-poetry run python -m umail email list --status all         # every message
-poetry run python -m umail email list --folder "Work" --status read
-poetry run python -m umail email list --status all --limit 20   # the 20 newest
-poetry run python -m umail email list --sort-by from --order asc   # A-Z by sender
-poetry run python -m umail email list --sort-by subject --limit 10
-poetry run python -m umail email list --status all --after 2026-12-01 --before 2026-12-08
+umail email list                      # unread messages in INBOX
+umail email list --status all         # every message
+umail email list --folder "Work" --status read
+umail email list --status all --limit 20   # the 20 newest
+umail email list --sort-by from --order asc   # A-Z by sender
+umail email list --sort-by subject --limit 10
+umail email list --status all --after 2026-12-01 --before 2026-12-08
 ```
 
 | Option | Default | Meaning |
@@ -330,6 +350,7 @@ poetry run python -m umail email list --status all --after 2026-12-01 --before 2
 | `--after YYYY-MM-DD` | no start | Only messages received **on this day or later**. |
 | `--before YYYY-MM-DD` | no end | Only messages received **before** this day (the day itself is out). |
 | `-n/--limit` | no limit | Show at most this many messages: the first ones in the sort order, so the newest by default. |
+| `--output` | `summary` | `summary` shows each message; `uid` prints only the UIDs, one per line ([below](#piping-the-result-into-another-command)). |
 
 The options combine: `--status all --limit 5` lists the five newest messages,
 read or not, and `--order asc --limit 5` the five oldest. The limit is applied
@@ -415,11 +436,11 @@ and the server cannot use it as a key.
 ### Search emails
 
 ```sh
-poetry run python -m umail email search netflix                  # anywhere
-poetry run python -m umail email search from:andre
-poetry run python -m umail email search "subject:*invoice*" --after 2026-01-01
-poetry run python -m umail email search "subject:/^invoice \d+$/" --limit 10
-poetry run python -m umail email search attachment:pdf --folder Work
+umail email search netflix                  # anywhere
+umail email search from:andre
+umail email search "subject:*invoice*" --after 2026-01-01
+umail email search "subject:/^invoice \d+$/" --limit 10
+umail email search attachment:pdf --folder Work
 ```
 
 `email search TERM` finds the messages whose content matches `TERM` and shows
@@ -440,6 +461,7 @@ UID   Message
 | `--after`, `--before` | none | Only messages received in this range of days, as in `email list` (first day in, last day out). |
 | `--sort-by`, `--order` | `date`, `desc` | As in `email list`. |
 | `-n/--limit` | no limit | Show at most this many matches: the first ones in the sort order. |
+| `--output` | `summary` | As in `email list`. |
 
 There is no `--status`: a search looks at read and unread messages alike.
 
@@ -493,17 +515,37 @@ the number of messages looked at is shown on a terminal while it runs.
   real folder: a few hundred milliseconds for a screenful, longer if you list or
   search thousands of messages in All Mail without a limit.
 
+### Piping the result into another command
+
+With `--output uid` the announcement and the table are left out and only the
+UIDs are printed, one per line, in the sort order, and nothing at all when there
+are none. Both `email list` and `email search` take it:
+
+```sh
+umail email list --status read --before 2026-01-01 --output uid
+umail email list --before 2026-01-01 --output uid | xargs umail email delete --force
+umail email search "from:newsletter" -f INBOX --output uid | xargs umail email delete -f INBOX --force
+```
+
+The UIDs are those of the folder that was listed or searched, so give the next
+command the same folder (`--folder`). `xargs` takes the place of the terminal, so
+`email delete` cannot ask for confirmation there: read the list first, then add
+`--force`. A search in All Mail prints the UIDs of All Mail, which are not the
+ones of the real folders (those are in the `On` lines of the summary).
+
 ## 5. Delete and move emails
 
 ```sh
-poetry run python -m umail email delete 123                  # move to Trash
-poetry run python -m umail email delete 123 124 130          # several at once
-poetry run python -m umail email delete 123 --folder Work
-poetry run python -m umail email delete 123 --hard           # delete permanently
-poetry run python -m umail email delete 123 --force          # no confirmation
+umail email delete 123                  # move to Trash
+umail email delete 123 124 130          # several at once
+umail email delete 123 --folder Work
+umail email delete 123 --hard           # delete permanently
+umail email delete 123 --force          # no confirmation
 ```
 
-The arguments are the `UID`s shown by `email list`, separated by spaces, and
+The arguments are the `UID`s shown by `email list`, separated by spaces (for a
+message found in All Mail by `email search`, use the folder and the UID of its
+`On` line instead), and
 `--folder` (default `INBOX`) is the folder that holds them. The command first
 says which folder it is working on (the folder name is purple), shows every
 message in the same table as `email list`, and then asks **once** for
@@ -517,10 +559,12 @@ UID   Message
 123   Dec, 10th of 2026 - 12:42am
       FWD: Take a look on that
       andre@example.com
+      On INBOX
 
 124   Dec, 9th of 2026 - 09:42am
       To be archived.
       patricia@example.com
+      On INBOX
 
 Move these 2 messages to Trash? [y/n] (n):
 ```
@@ -556,9 +600,9 @@ Details:
 ### Move messages to a folder
 
 ```sh
-poetry run python -m umail email move 123 Folders/Receipts
-poetry run python -m umail email move 123 124 130 Folders/Receipts
-poetry run python -m umail email move 123 Archive --folder Work    # from another folder
+umail email move 123 Folders/Receipts
+umail email move 123 124 130 Folders/Receipts
+umail email move 123 Archive --folder Work    # from another folder
 ```
 
 ```
@@ -585,10 +629,10 @@ Write the UIDs first and the destination folder last.
 ## 6. Read an email
 
 ```sh
-poetry run python -m umail email read 123                  # open message 123 and mark it as read
-poetry run python -m umail email read 123 --folder Work
-poetry run python -m umail email read 123 --keep-unread    # do not change the read state
-poetry run python -m umail email read 123 --format raw     # the original .eml
+umail email read 123                  # open message 123 and mark it as read
+umail email read 123 --folder Work
+umail email read 123 --keep-unread    # do not change the read state
+umail email read 123 --format raw     # the original .eml
 ```
 
 The message is written to a temporary file and opened in your editor, and `umail`
@@ -679,9 +723,9 @@ closes. To keep it, save it somewhere else from the editor, for example in Vim
 ## 7. Write a new email
 
 ```sh
-poetry run python -m umail email new
-poetry run python -m umail email new --to ana@x.com --to bob@x.com --subject "Plans"
-poetry run python -m umail email new --to "ana@x.com, bob@x.com" --cc carol@x.com \
+umail email new
+umail email new --to ana@x.com --to bob@x.com --subject "Plans"
+umail email new --to "ana@x.com, bob@x.com" --cc carol@x.com \
     --bcc dave@x.com --attach ~/docs/budget.pdf --attach photo.png
 ```
 
@@ -754,8 +798,8 @@ Write the **message** here in Markdown.
 ## 8. List and save attachments
 
 ```sh
-poetry run python -m umail attachment list 123
-poetry run python -m umail attachment list 123 --folder Work
+umail attachment list 123
+umail attachment list 123 --folder Work
 ```
 
 Shows a table without borders, in the order the attachments appear in the message.
@@ -812,9 +856,9 @@ already exist (`~` is expanded).
 ## 9. Forward an email
 
 ```sh
-poetry run python -m umail email forward 123 --to ana@x.com
-poetry run python -m umail email forward 123 --as-attachment
-poetry run python -m umail email forward 123 --folder Work --no-attachments
+umail email forward 123 --to ana@x.com
+umail email forward 123 --as-attachment
+umail email forward 123 --folder Work --no-attachments
 ```
 
 It works like `email new` (same editor, confirmation and options: `--to`, `--cc`,
@@ -863,9 +907,9 @@ attach: []
 ## 10. Reply to an email
 
 ```sh
-poetry run python -m umail email reply 123
-poetry run python -m umail email reply 123 --all
-poetry run python -m umail email reply 123 --no-quote --folder Work
+umail email reply 123
+umail email reply 123 --all
+umail email reply 123 --no-quote --folder Work
 ```
 
 It works like `email new` (same editor, confirmation and options: `--to`, `--cc`,
@@ -921,7 +965,7 @@ file is used, the connection steps, the number of folders found), set the
 logging level:
 
 ```sh
-UMAIL_LOGGING_LEVEL=DEBUG poetry run python -m umail folder list
+UMAIL_LOGGING_LEVEL=DEBUG umail folder list
 ```
 
 Accepted values are the standard level names (`DEBUG`, `INFO`, `WARNING`,
@@ -996,7 +1040,13 @@ if a rule is broken:
   returns a plan DTO), then, after the view and the prompt, the action itself
   with that plan. Prompts go through `prompts.confirm`.
 - The editor flow shared by `email new`, `forward` and `reply` is
-  `email/compose_flow.py`.
+  `email/compose_flow.py`. The options `email list` and `email search` have in
+  common (sorting, dates, limit) are defined once in `email/options.py`.
+- Below the services, `imap/` talks to the server: `client.py` (connection and
+  folders), `messages.py` (listing, sorting, moving, deleting), `content_search.py`
+  (the scan behind `email search`) and `locate.py` (finding the real folders of a
+  message listed in All Mail). `search/` is pure: `query.py` parses and matches a
+  search term, `haystack.py` extracts the text of a message to match it against.
 
 To add a command: a service method and its DTO, a view, the command (with
 `register(app)`) and tests: a fake service for the command, fake connections for

@@ -1,0 +1,9 @@
+exit: 0
+--- stdout ---
+103
+102
+101
+--- stderr ---
+--- lower layers ---
+search_content All Mail field=any value='netflix' limit=None sort=date desc
+locate All Mail [103, 102, 101]

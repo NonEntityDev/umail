@@ -251,6 +251,7 @@ SCENARIOS = [
     ),
     # email list
     Scenario("search_default", ("email", "list")),
+    Scenario("list_output_uid", ("email", "list", "--output", "uid")),
     Scenario(
         "search_all_limited", ("email", "list", "--status", "all", "--limit", "2")
     ),
@@ -271,6 +272,9 @@ SCENARIOS = [
     Scenario("search_none", ("email", "list"), setup=setup_no_messages),
     # email search
     Scenario("content_search_free_text", ("email", "search", "netflix")),
+    Scenario(
+        "content_search_output_uid", ("email", "search", "netflix", "--output", "uid")
+    ),
     Scenario(
         "content_search_field_wildcard_in_a_folder",
         ("email", "search", "subject:*netflix*", "--folder", "Work", "-n", "1"),

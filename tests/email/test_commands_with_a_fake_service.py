@@ -26,6 +26,7 @@ from umail.services.messages import SortField, SortOrder, Status
 
 runner = CliRunner()
 ONE = MessageSummary(7, datetime(2026, 12, 10, 9, 30), "Hi", "a@x.com", True)
+TWO = MessageSummary(8, datetime(2026, 12, 9, 9, 30), "Yo", "b@x.com")
 
 
 @final
@@ -34,6 +35,7 @@ class FakeMessages:
     calls: list[str] = field(default_factory=lambda: [])
     error: Exception | None = None
     results: tuple[MessageSummary, ...] = (ONE,)
+    listed: tuple[MessageSummary, ...] = (ONE,)
 
     def list(
         self,
@@ -50,7 +52,7 @@ class FakeMessages:
             + ("" if after is None else f" after={after}")
             + ("" if before is None else f" before={before}")
         )
-        return (ONE,)
+        return self.listed
 
     def prepare_search(self, term: str, folder: str | None) -> SearchPlan:
         self.calls.append(f"prepare {term!r} {folder}")
@@ -341,3 +343,50 @@ def test_search_refuses_unknown_sort_values(
 
     assert code == 2
     assert fake.calls == []
+
+
+# --------------------------------------------------------------- --output uid
+
+
+def test_list_output_uid_prints_only_the_uids(
+    tmp_path: Path, fake: FakeMessages
+) -> None:
+    code, stdout, stderr = invoke(tmp_path, "list", "--output", "uid")
+
+    assert (code, stdout, stderr) == (0, "7\n", "")  # exact: it is meant to be piped
+    assert fake.calls == ["list INBOX unread None date desc"]
+
+
+def test_search_output_uid_prints_only_the_uids(
+    tmp_path: Path, fake: FakeMessages
+) -> None:
+    fake.results = (ONE, TWO)
+
+    code, stdout, stderr = invoke(tmp_path, "search", "x", "--output", "uid")
+
+    assert (code, stdout, stderr) == (0, "7\n8\n", "")
+
+
+@pytest.mark.parametrize("command", [("list",), ("search", "x")])
+def test_output_uid_prints_nothing_when_nothing_is_found(
+    tmp_path: Path, fake: FakeMessages, command: tuple[str, ...]
+) -> None:
+    fake.results = ()
+    fake.listed = ()
+
+    code, stdout, _ = invoke(tmp_path, *command, "--output", "uid")
+
+    assert (code, stdout) == (0, "")
+
+
+def test_output_summary_is_the_default_and_unknown_outputs_are_refused(
+    tmp_path: Path, fake: FakeMessages
+) -> None:
+    code, stdout, _ = invoke(tmp_path, "list", "--output", "summary")
+    assert code == 0
+    assert content(stdout)[0].startswith("Listing emails")
+
+    code, _, stderr = invoke(tmp_path, "list", "--output", "json")
+    assert code != 0
+    assert "json" in stderr
+    assert len(fake.calls) == 1  # only the first, valid, run reached the service

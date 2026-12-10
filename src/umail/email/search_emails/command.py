@@ -11,6 +11,8 @@ from umail.email.options import (
     BeforeOption,
     LimitOption,
     OrderOption,
+    Output,
+    OutputOption,
     SortByOption,
     date_range,
 )
@@ -42,6 +44,7 @@ def search_emails(
     after: AfterOption = None,
     before: BeforeOption = None,
     limit: LimitOption = None,
+    output: OutputOption = Output.SUMMARY,
 ) -> None:
     """Search the messages of a folder, newest first unless sorted otherwise.
 
@@ -50,17 +53,22 @@ def search_emails(
     FIELD:TEXT to look only at one of from, to, cc, subject, body and attachment.
     Case does not matter. TEXT is matched as a substring; * and ? stand for any
     text and any one character; TEXT between slashes is a regular expression
-    (subject:/^invoice \\d+$/).
+    (subject:/^invoice \\d+$/). With --output uid only the UIDs are printed, one
+    per line, for other commands.
     """
     services = cast(AppContext, ctx.obj).services()
     start, end = date_range(after, before)
     plan = services.messages.prepare_search(term, folder)
-    view.show_searching(plan.folder, plan.term, limit, start, end)
+    if output is Output.SUMMARY:
+        view.show_searching(plan.folder, plan.term, limit, start, end)
     with view.searching() as progress:
         found = services.messages.search(
             plan, limit, sort_by, order, start, end, progress
         )
-    view.show_messages(found)
+    if output is Output.UID:
+        view.show_uids(found)
+    else:
+        view.show_messages(found)
 
 
 def register(app: typer.Typer) -> None:
