@@ -4,29 +4,41 @@ from datetime import date, datetime, timedelta
 from typing import Annotated, cast
 
 import typer
-from rich.table import Table
 from rich.text import Text
 
 from umail.context import AppContext
 from umail.imap import messages
-from umail.imap.messages import MONTHS
 from umail.infra.console import out
 
 DATE_FORMAT = "%Y-%m-%d"
-
-
-def format_received(received: datetime) -> str:
-    """Format a date like ``Dec 5`` (English month, day without padding)."""
-    return f"{MONTHS[received.month - 1]} {received.day}"
-
+DISPLAY_DATE_FORMAT = "%Y-%m-%d %H:%M"
 
 UNREAD_STYLE = "green"
 READ_STYLE = "bright_black"
+SEPARATOR_STYLE = "bright_black"
 
 
 def row_style(message: messages.Message) -> str:
-    """Whole-line style: green for unread messages, gray for read ones."""
+    """Field style: green for unread messages, gray for read ones."""
     return UNREAD_STYLE if message.unread else READ_STYLE
+
+
+def format_message(message: messages.Message) -> Text:
+    """Render one message as a ``---``-separated block.
+
+    The separator is always gray; the fields follow the unread/read colour.
+    """
+    received = message.received.strftime(DISPLAY_DATE_FORMAT)
+    return Text.assemble(
+        ("---\n", SEPARATOR_STYLE),
+        (
+            f"UID: {message.uid}\n"
+            + f"From: {message.sender}\n"
+            + f"Subject: {message.subject}\n"
+            + f"Received: {received}",
+            row_style(message),
+        ),
+    )
 
 
 def search(
@@ -61,24 +73,8 @@ def search(
         out.print("No messages found.")
         return
 
-    table = Table(
-        "Received",
-        "UID",
-        "Subject",
-        "From",
-        box=None,
-        pad_edge=False,
-        header_style="bold",
-    )
     for message in found:
-        table.add_row(
-            format_received(message.received),
-            Text(str(message.uid)),
-            Text(message.subject),
-            Text(message.sender),
-            style=row_style(message),
-        )
-    out.print(table)
+        out.print(format_message(message), soft_wrap=True)
 
 
 def register(app: typer.Typer) -> None:

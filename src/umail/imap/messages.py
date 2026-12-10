@@ -114,11 +114,11 @@ def _parse_fetch(items: object) -> Iterator[Message]:
 def parse_header(raw: bytes) -> tuple[str, str]:
     """Return ``(subject, sender)`` from raw headers.
 
-    Encoded words are decoded, whitespace is collapsed, and the sender is cut
-    at the ``@`` of its address (``jane@example.com`` becomes ``jane``).
+    Encoded words are decoded and whitespace is collapsed. The sender is the
+    bare address (``jane@example.com``), or the display name if there is none.
     """
     msg = BytesParser(policy=policy.default).parsebytes(raw, headersonly=True)
     subject = " ".join(str(msg["Subject"] or "").split())
     name, address = parseaddr(str(msg["From"] or ""))
-    sender = address.split("@", 1)[0] if address else " ".join(name.split())
+    sender = address or " ".join(name.split())
     return subject, sender

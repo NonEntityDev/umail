@@ -155,17 +155,30 @@ poetry run python -m umail email search --unread                 # only unread m
 | `-a/--after` | yesterday | Only messages received **on or after** this date (`YYYY-MM-DD`). |
 | `-u/--unread` | off | Only unread messages (those without the IMAP `\Seen` flag). |
 
-The output has one line per message, oldest first, with these columns:
+Each message is printed as a block, oldest first, separated by `---`:
 
-| Column | Meaning |
+```
+---
+UID: 123
+From: andre@example.com
+Subject: FWD: Take a look on that
+Received: 2026-12-10 00:42
+---
+UID: 124
+From: patricia@example.com
+Subject: To be archived.
+Received: 2026-12-09 09:42
+```
+
+| Field | Meaning |
 | --- | --- |
-| `Received` | The day the server received it, in your local time, as `Dec 5`. |
 | `UID` | The message's unique id in that folder (see below). |
+| `From` | The sender's address. |
 | `Subject` | The subject, with encoded words decoded. |
-| `From` | The sender's address cut at the `@` (`jane@example.com` shows as `jane`). |
+| `Received` | When the server received it, in your local time, as `YYYY-MM-DD HH:MM`. |
 
-Unread messages are shown in **green** (the whole line) and read messages in
-gray. When the output is piped or redirected the colours are dropped.
+Unread messages are shown in **green** and read messages in gray; the `---`
+separators are always gray. When the output is piped or redirected the colours are dropped.
 
 The date filter works on whole days, because that is what IMAP supports, and the
 day boundaries are the server's. The folder is opened read-only, so searching

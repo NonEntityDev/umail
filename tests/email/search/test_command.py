@@ -12,7 +12,7 @@ from tests.helpers import VALID, write_config
 from umail.cli import app
 from umail.config import ServerConfig
 from umail.email.search import command as search_command
-from umail.email.search.command import format_received, row_style
+from umail.email.search.command import format_message, row_style
 from umail.imap import client, messages
 from umail.imap.client import ImapError
 from umail.imap.messages import Message
@@ -48,8 +48,16 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
     ) -> list[Message]:
         rec.args.append((folder, since, unread_only))
         return [
-            Message(12, datetime(2026, 12, 9, 17, 30), "Hello [world]", "jane", True),
-            Message(13, datetime(2026, 12, 10, 8, 5), "Second", "bob", False),
+            Message(
+                12,
+                datetime(2026, 12, 9, 17, 30),
+                "Hello [world]",
+                "jane@example.com",
+                True,
+            ),
+            Message(
+                13, datetime(2026, 12, 10, 8, 5), "Second", "bob@example.com", False
+            ),
         ]
 
     monkeypatch.setattr(client, "connect", fake_connect)
@@ -76,23 +84,6 @@ def test_options_are_passed_through(tmp_path: Path, recorder: Recorder) -> None:
 
     assert code == 0
     assert recorder.args == [("Work", date(2026, 3, 5), False)]
-
-
-@pytest.mark.usefixtures("recorder")
-def test_output_columns(tmp_path: Path) -> None:
-    _, output = run(tmp_path)
-
-    assert "Dec 9" in output
-    assert "Dec 10" in output
-    assert "17:30" not in output
-    assert "Hello [world]" in output
-    assert "jane" in output
-    assert (
-        output.index("Received")
-        < output.index("UID")
-        < output.index("Subject")
-        < output.index("From")
-    )
 
 
 def test_invalid_date_is_a_usage_error(tmp_path: Path, recorder: Recorder) -> None:
@@ -141,19 +132,6 @@ def test_imap_error_is_a_clean_error(
     assert "Traceback" not in output
 
 
-@pytest.mark.usefixtures("recorder")
-def test_uid_is_in_its_own_column_before_the_subject(tmp_path: Path) -> None:
-    _, output = run(tmp_path)
-    line = next(line for line in output.splitlines() if "Hello [world]" in line)
-
-    assert line.split()[:4] == ["Dec", "9", "12", "Hello"]
-
-
-def test_format_received_has_no_padding_and_english_months() -> None:
-    assert format_received(datetime(2026, 12, 5, 8, 0)) == "Dec 5"
-    assert format_received(datetime(2026, 3, 25, 23, 59)) == "Mar 25"
-
-
 def test_unread_option_is_passed_through(tmp_path: Path, recorder: Recorder) -> None:
     code, _ = run(tmp_path, "--unread")
 
@@ -169,7 +147,35 @@ def test_row_style_is_green_for_unread_and_gray_for_read() -> None:
 
 
 @pytest.mark.usefixtures("recorder")
-def test_whole_line_is_colored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_output_layout_has_no_blank_lines(tmp_path: Path) -> None:
+    _, output = run(tmp_path)
+
+    assert output == (
+        "---\n"
+        "UID: 12\n"
+        "From: jane@example.com\n"
+        "Subject: Hello [world]\n"
+        "Received: 2026-12-09 17:30\n"
+        "---\n"
+        "UID: 13\n"
+        "From: bob@example.com\n"
+        "Subject: Second\n"
+        "Received: 2026-12-10 08:05\n"
+    )
+
+
+def test_format_message() -> None:
+    message = Message(5, datetime(2026, 3, 5, 8, 0), "Hi", "a@x.com")
+
+    assert format_message(message).plain == (
+        "---\nUID: 5\nFrom: a@x.com\nSubject: Hi\nReceived: 2026-03-05 08:00"
+    )
+
+
+@pytest.mark.usefixtures("recorder")
+def test_separator_is_always_gray_and_fields_follow_read_state(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     buffer = StringIO()
     console = Console(
         file=buffer, force_terminal=True, color_system="standard", width=100
@@ -179,9 +185,14 @@ def test_whole_line_is_colored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     run(tmp_path)
 
     lines = buffer.getvalue().splitlines()
-    unread = next(line for line in lines if "Hello" in line)
-    read = next(line for line in lines if "Second" in line)
-    assert unread.count("\x1b[32m") >= 1  # green
-    assert read.count("\x1b[90m") >= 1  # bright black (gray)
-    assert "\x1b[32m" not in read
-    assert "\x1b[90m" not in unread
+    assert len(lines) == 10
+    green, gray = "\x1b[32m", "\x1b[90m"
+    for separator in (lines[0], lines[5]):
+        assert gray in separator
+        assert green not in separator
+    for field in lines[1:5]:  # first message is unread
+        assert green in field
+        assert gray not in field
+    for field in lines[6:10]:  # second message is read
+        assert gray in field
+        assert green not in field

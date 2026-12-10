@@ -88,13 +88,13 @@ def test_imap_date_uses_english_months() -> None:
     assert imap_date(date(2026, 12, 31)) == "31-Dec-2026"
 
 
-def test_parse_header_decodes_and_trims_sender() -> None:
+def test_parse_header_decodes_subject_and_returns_the_address() -> None:
     raw = (
         b"Subject: =?UTF-8?Q?Caf=C3=A9_menu?=\r\n   today\r\n"
         b'From: "Jane Doe" <jane.doe@example.com>\r\n\r\n'
     )
 
-    assert parse_header(raw) == ("Café menu today", "jane.doe")
+    assert parse_header(raw) == ("Café menu today", "jane.doe@example.com")
 
 
 def test_parse_header_without_address_falls_back_to_name() -> None:
@@ -120,8 +120,8 @@ def test_search_returns_sorted_summaries_and_opens_read_only() -> None:
     result = search_messages(conn_of(fake), "Entrada ções", date(2026, 12, 8))
 
     assert result == [
-        Message(5, datetime(2026, 12, 8, 9, 5), "Older", "a"),
-        Message(7, datetime(2026, 12, 9, 17, 30), "Newer", "b"),
+        Message(5, datetime(2026, 12, 8, 9, 5), "Older", "a@x.com"),
+        Message(7, datetime(2026, 12, 9, 17, 30), "Newer", "b@x.com"),
     ]
     assert fake.calls[0] == ("select", '"Entrada &AOcA9Q-es"', True)
     assert fake.calls[1] == ("SEARCH", "SINCE", "08-Dec-2026")
@@ -142,7 +142,9 @@ def test_search_finds_uid_after_the_header_literal() -> None:
 
     result = search_messages(conn_of(fake), "INBOX", date(2026, 12, 9))
 
-    assert result == [Message(48, datetime(2026, 12, 9, 21, 11, 25), "Late uid", "a")]
+    assert result == [
+        Message(48, datetime(2026, 12, 9, 21, 11, 25), "Late uid", "a@x.com")
+    ]
     assert str(fake.calls[2][2]).startswith("(UID ")
 
 
