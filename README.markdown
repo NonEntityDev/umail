@@ -12,8 +12,9 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 | Command | What it does |
 | --- | --- |
 | `umail config init [path]` | Create the settings file ([section 1](#1-create-the-settings-file)). |
-| `umail folder list` | List the IMAP folders ([section 3](#3-list-and-create-folders)). |
-| `umail folder create PATH` | Create a folder and its missing parents ([section 3](#3-list-and-create-folders)). |
+| `umail folder list` | List the IMAP folders ([section 3](#3-list-create-and-delete-folders)). |
+| `umail folder create PATH` | Create a folder and its missing parents ([section 3](#3-list-create-and-delete-folders)). |
+| `umail folder delete PATH` | Delete a folder and its messages, after confirming ([section 3](#3-list-create-and-delete-folders)). |
 | `umail email search` | List messages, newest first, unread by default ([section 4](#4-search-emails)). |
 | `umail email move UID... FOLDER` | Move messages to another folder ([section 5](#5-delete-and-move-emails)). |
 | `umail email delete UID...` | Move messages to Trash, or `--hard` delete them ([section 5](#5-delete-and-move-emails)). |
@@ -34,6 +35,7 @@ A typical session:
 umail config init                  # once, then edit ~/.umail.yaml
 umail folder list                  # which folders exist
 umail folder create Work/Clients   # make a new one
+umail folder delete Work/Clients   # remove it again, after confirming
 umail email search                 # what is unread; note the UIDs
 umail email read 123               # read it (Vim: :w ~/notes/ to keep a copy)
 umail attachment list 123          # which files does it carry
@@ -172,7 +174,7 @@ Notes:
   password itself can always be re-encrypted.
 - Any command that prints the password works, for example `pass show mail/imap`.
 
-## 3. List and create folders
+## 3. List, create and delete folders
 
 ```sh
 poetry run python -m umail folder list
@@ -215,6 +217,40 @@ Created folder Work/Clients/Acme
 - Some servers keep user folders under a prefix such as `INBOX.`; `umail` does not
   guess it. If the server refuses a name, its reason is shown, for example
   `Cannot create Work: [CANNOT] Permission denied`.
+
+### Delete a folder
+
+```sh
+poetry run python -m umail folder delete Folders/Receipts
+poetry run python -m umail folder delete Work --recursive      # and its subfolders
+poetry run python -m umail folder delete Folders/Old --force   # no question
+```
+
+```
+Folder:   Folders/Receipts
+Messages: 42
+These messages will be deleted permanently (they do not go to Trash).
+Delete this folder? [y/n] (n):
+```
+
+**Deleting a folder deletes every message in it for good.** There is no Trash step,
+so move anything you want to keep first with `umail email move`.
+
+- It shows the folder and its message count and asks for confirmation (the default
+  is no). `--force` skips the question. Declining changes nothing and exits with
+  status 1, like `email delete`.
+- The path is written with `/`, like in `folder create`, and the folder must exist.
+- **Refused, with no way to override:** `INBOX`, and any folder the server marks as
+  special (`\Trash`, `\Sent`, `\Drafts`, `\Junk`, `\Archive`, `\All`, `\Flagged`,
+  `\Important`), because servers and mail apps depend on them.
+- A folder with **subfolders** is refused, and the subfolders are listed, unless
+  you pass `--recursive`. Then every folder is listed with its message count in
+  the question, and they are deleted deepest first.
+- If the server refuses one folder partway through a `--recursive` delete, it stops
+  there and says which folders were already deleted. Nothing after it is touched.
+- The message count is read with `STATUS`, without opening the folder, so no
+  message is marked as read. The folder is unsubscribed before it is deleted, so
+  your mail apps do not keep a dead entry.
 
 ## 4. Search emails
 

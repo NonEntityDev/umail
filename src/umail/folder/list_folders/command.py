@@ -10,20 +10,6 @@ from umail.context import AppContext
 from umail.imap import client
 from umail.infra.console import out
 
-# Special-use attributes (RFC 6154) are highlighted; other flags are dimmed.
-SPECIAL_USE_FLAGS = frozenset(
-    {
-        "\\all",
-        "\\archive",
-        "\\drafts",
-        "\\flagged",
-        "\\important",
-        "\\junk",
-        "\\sent",
-        "\\trash",
-    }
-)
-
 
 def style_flags(flags: tuple[str, ...]) -> Text:
     """Render flags, green for special-use ones and dim for the rest."""
@@ -31,7 +17,7 @@ def style_flags(flags: tuple[str, ...]) -> Text:
     for i, flag in enumerate(flags):
         if i:
             text.append(" ")
-        style = "green" if flag.casefold() in SPECIAL_USE_FLAGS else "dim"
+        style = "green" if flag.casefold() in client.SPECIAL_USE_FLAGS else "dim"
         text.append(flag, style=style)
     return text
 

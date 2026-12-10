@@ -19,6 +19,21 @@ _LIST_RE = re.compile(
     re.DOTALL,
 )
 _UTF7_RE = re.compile(r"&([^-]*)-")
+_MESSAGES_RE = re.compile(r"MESSAGES\s+(\d+)")
+
+# Special-use attributes (RFC 6154): folders the server or mail apps rely on.
+SPECIAL_USE_FLAGS = frozenset(
+    {
+        "\\all",
+        "\\archive",
+        "\\drafts",
+        "\\flagged",
+        "\\important",
+        "\\junk",
+        "\\sent",
+        "\\trash",
+    }
+)
 
 
 class ImapError(Exception):
@@ -122,10 +137,11 @@ def create_folder(conn: imaplib.IMAP4, path: str) -> list[str]:
     return created
 
 
-def find_folder(conn: imaplib.IMAP4, path: str) -> str:
+def find_folder(conn: imaplib.IMAP4, path: str, *, hint: bool = True) -> str:
     """Return the server's name for the existing folder ``path`` (written with ``/``).
 
-    Raises :class:`ImapError` if the path is invalid or the folder does not exist.
+    Raises :class:`ImapError` if the path is invalid or the folder does not exist
+    (the error suggests creating it unless ``hint`` is false).
     """
     segments = path.split("/")
     if any(_invalid_segment(segment) for segment in segments):
@@ -136,9 +152,102 @@ def find_folder(conn: imaplib.IMAP4, path: str) -> str:
     for folder in folders:
         if _canonical(folder.name, delimiter) == wanted:
             return folder.name
-    raise ImapError(
-        f"Folder {path} does not exist; create it with `umail folder create {path}`"
-    )
+    suffix = f"; create it with `umail folder create {path}`" if hint else ""
+    raise ImapError(f"Folder {path} does not exist{suffix}")
+
+
+@dataclass(frozen=True)
+class FolderToDelete:
+    name: str
+    """The server's name for the folder."""
+    shown: str
+    """The name written with ``/`` between levels."""
+    messages: int
+
+
+def plan_folder_deletion(
+    conn: imaplib.IMAP4, path: str, *, recursive: bool
+) -> list[FolderToDelete]:
+    """What deleting ``path`` would remove, deepest folders first, ``path`` last.
+
+    Nothing is changed. Raises :class:`ImapError` for ``INBOX``, special-use
+    folders, folders that do not exist and (without ``recursive``) folders that
+    have subfolders.
+    """
+    target = find_folder(conn, path, hint=False)
+    if target.casefold() == "inbox":
+        raise ImapError("INBOX cannot be deleted")
+
+    folders = list_folders(conn)
+    delimiter = next((f.delimiter for f in folders if f.delimiter), "/")
+    below = [f for f in folders if f.name.startswith(target + delimiter)]
+    below.sort(key=lambda f: (-f.name.count(delimiter), f.name))
+    chosen = [f for f in folders if f.name == target]
+    involved = [*(below if recursive else []), *chosen]
+
+    for folder in involved:
+        special = [x for x in folder.flags if x.casefold() in SPECIAL_USE_FLAGS]
+        if special:
+            raise ImapError(
+                f"Folder {_shown(folder.name, delimiter)} is a special folder "
+                + f"({special[0]}) and cannot be deleted"
+            )
+    if below and not recursive:
+        names = ", ".join(sorted(_shown(f.name, delimiter) for f in below))
+        raise ImapError(
+            f"Folder {path} has subfolders: {names}; "
+            + "use --recursive to delete them too"
+        )
+    return [
+        FolderToDelete(
+            name=f.name,
+            shown=_shown(f.name, delimiter),
+            messages=_count_messages(conn, f, _shown(f.name, delimiter)),
+        )
+        for f in involved
+    ]
+
+
+def delete_folder(conn: imaplib.IMAP4, name: str, shown: str | None = None) -> None:
+    """Delete the folder ``name`` (the server's name) with all its messages."""
+    shown = shown or name
+    mailbox = quote_mailbox(name)
+    try:
+        typ, data = conn.unsubscribe(mailbox)
+    except imaplib.IMAP4.error as e:
+        typ, data = "NO", [str(e).encode()]
+    if typ != "OK":
+        logger.warning("Could not unsubscribe from %s", shown)
+    try:
+        typ, data = conn.delete(mailbox)
+    except imaplib.IMAP4.error as e:
+        raise ImapError(f"Cannot delete {shown}: {e}") from e
+    if typ != "OK":
+        first = cast(object, data[0]) if data else None
+        raise ImapError(
+            f"Cannot delete {shown}: {as_text(first) if first else 'unknown'}"
+        )
+    logger.debug("Deleted folder %s", name)
+
+
+def _shown(name: str, delimiter: str) -> str:
+    return name.replace(delimiter, "/") if delimiter != "/" else name
+
+
+def _count_messages(conn: imaplib.IMAP4, folder: Folder, shown: str) -> int:
+    flags = {flag.casefold() for flag in folder.flags}
+    if "\\noselect" in flags or "\\nonexistent" in flags:
+        return 0  # holds no messages and cannot be asked
+    try:
+        typ, data = conn.status(quote_mailbox(folder.name), "(MESSAGES)")
+    except imaplib.IMAP4.error as e:
+        raise ImapError(f"Cannot read the size of {shown}: {e}") from e
+    first = cast(object, data[0]) if data else None
+    found = _MESSAGES_RE.search(as_text(first)) if first else None
+    if typ != "OK" or found is None:
+        detail = as_text(first) if first else "unknown error"
+        raise ImapError(f"Cannot read the size of {shown}: {detail}")
+    return int(found[1])
 
 
 def _invalid_segment(segment: str) -> bool:
