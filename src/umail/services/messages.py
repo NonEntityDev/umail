@@ -111,6 +111,11 @@ class MessageService:
             )
             return _summaries(conn, folder, found, with_locations=with_locations)
 
+    def check_term(self, term: str) -> None:
+        """Refuse a term that makes no sense (``InvalidInput``), without connecting."""
+        with translated():
+            parse_query(term)
+
     def prepare_search(self, term: str, folder: str | None) -> SearchPlan:
         """Understand ``term`` and decide where to search.
 

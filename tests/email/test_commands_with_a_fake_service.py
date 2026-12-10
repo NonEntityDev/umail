@@ -57,6 +57,11 @@ class FakeMessages:
         )
         return self.listed
 
+    def check_term(self, term: str) -> None:
+        del term
+        if isinstance(self.error, InvalidInput):
+            raise self.error
+
     def prepare_search(self, term: str, folder: str | None) -> SearchPlan:
         self.calls.append(f"prepare {term!r} {folder}")
         if self.error:
@@ -336,7 +341,7 @@ def test_search_errors_are_the_error_line_and_nothing_is_announced(
 
     assert (code, stdout) == (1, "")
     assert stderr == "Error: The search term is empty\n"
-    assert fake.calls == ["prepare ' ' None"]
+    assert fake.calls == []  # refused before anything that could connect
 
 
 def test_search_refuses_an_empty_date_range_first(

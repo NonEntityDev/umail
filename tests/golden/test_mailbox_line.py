@@ -6,6 +6,7 @@ import pytest
 
 from tests.golden.harness import World, run_scenario
 from tests.golden.test_cli_output import SCENARIOS, Scenario
+from umail.imap.client import ImapError
 
 NAMING = {"Using mailbox mailbox.", "Using mailbox work."}
 
@@ -65,3 +66,18 @@ def test_a_successful_command_starts_by_naming_the_mailbox(
 
     assert seen, f"no successful scenario for {command}"
     assert [(name, line) for name, line in seen if line not in NAMING] == []
+
+
+@pytest.mark.parametrize(
+    "args", [("email", "search", "x"), ("email", "search", "x", "-f", "INBOX")]
+)
+def test_search_names_the_mailbox_before_it_connects(
+    args: tuple[str, ...], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    world = World()
+    world.connect_error = ImapError("Cannot connect")
+
+    text = run_scenario(monkeypatch, tmp_path, world, args)
+
+    assert section(text, "stdout")[0] == "Using mailbox mailbox."
+    assert "Error: Cannot connect" in section(text, "stderr")

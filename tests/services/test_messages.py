@@ -459,3 +459,13 @@ def test_search_without_locations_does_not_look_them_up(
 
     assert [m.locations for m in result] == [None, None]
     assert not any(line.startswith("locate") for line in world.log)
+
+
+def test_a_term_is_checked_without_connecting(
+    service: MessageService, world: World
+) -> None:
+    service.check_term("from:andre")
+    with pytest.raises(InvalidInput):
+        service.check_term("   ")
+
+    assert (world.log, world.logouts) == ([], 0)

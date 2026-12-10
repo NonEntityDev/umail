@@ -59,8 +59,10 @@ def search_emails(
     """
     services = cast(AppContext, ctx.obj).services()
     start, end = date_range(after, before)
-    plan = services.messages.prepare_search(term, folder)
+    services.messages.check_term(term)
+    # Before prepare_search, which may connect and ask for the password.
     show_mailbox(services.credentials.config().mailbox, to_stderr=output is Output.UID)
+    plan = services.messages.prepare_search(term, folder)
     if output is Output.SUMMARY:
         view.show_searching(plan.folder, plan.term, limit, start, end)
     with view.searching() as progress:

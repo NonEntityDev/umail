@@ -188,6 +188,8 @@ def _is_old_layout(root: dict[object, object]) -> bool:
 def _parse_mailbox(name: object, raw: object) -> Config:
     if not isinstance(name, str):
         raise ConfigError(f"Mailbox name {name!r} must be text; put it in quotes")
+    if not name.strip():
+        raise ConfigError("A mailbox name must not be empty")
     if not isinstance(raw, dict):
         raise ConfigError(f"Mailbox {name!r} must be a mapping with 'imap' and 'smtp'")
     data = cast(dict[str, object], raw)

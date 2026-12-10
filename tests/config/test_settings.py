@@ -228,6 +228,8 @@ def test_the_old_layout_says_how_to_migrate(tmp_path: Path) -> None:
         (VALID.replace("mailbox:", "2024:", 1), "2024 must be text; put it in quotes"),
         (VALID.replace("mailbox:", "on:", 1), "True must be text; put it in quotes"),
         ("work: nope\n", "Mailbox 'work' must be a mapping"),
+        (VALID.replace("mailbox:", '"":', 1), "name must not be empty"),
+        (VALID.replace("mailbox:", '"  ":', 1), "name must not be empty"),
         (VALID + "  imapp: {}\n", r"Unknown section 'mailbox\.imapp'"),
         (VALID + "work:\n  imap: {}\n", r"'work\.imap\.host'"),
     ],
