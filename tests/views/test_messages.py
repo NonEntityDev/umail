@@ -9,7 +9,12 @@ from rich.console import Console
 from rich.text import Text
 
 from tests.views.data import WHEN
-from umail.models import MessageDeletionPlan, MessageSummary, MoveResult
+from umail.models import (
+    MessageDeletionPlan,
+    MessageLocation,
+    MessageSummary,
+    MoveResult,
+)
 from umail.views import messages as view
 
 ONE = MessageSummary(7, WHEN, "Hi", "a@x.com")
@@ -145,6 +150,78 @@ def test_unread_summary_uses_a_colour_per_line() -> None:
         ("Yo [b]", "green"),
         ("b@x.com", "dark_orange"),
     ]
+
+
+def test_the_folder_is_the_last_line_in_purple_when_unread() -> None:
+    message = MessageSummary(
+        9,
+        WHEN,
+        "S",
+        "a@x.com",
+        True,
+        (("application/pdf", 2),),
+        (MessageLocation("All Mail"),),
+    )
+
+    summary = view.render_summary(message)
+
+    assert summary.plain.splitlines() == [
+        "Dec, 10th of 2026 - 09:30am",
+        "S",
+        "a@x.com",
+        "Attachments: 2 application/pdf",
+        "On All Mail",
+    ]
+    assert colours(summary)[-1] == ("On All Mail", "purple")
+
+
+def test_several_folders_come_with_their_uids() -> None:
+    message = MessageSummary(
+        9,
+        WHEN,
+        "S",
+        "a@x.com",
+        True,
+        locations=(
+            MessageLocation("INBOX", 42),
+            MessageLocation("Folders/Receipts", 7),
+        ),
+    )
+
+    last = view.render_summary(message).plain.splitlines()[-1]
+
+    assert last == "On INBOX (UID 42), Folders/Receipts (UID 7)"
+
+
+def test_a_message_that_could_not_be_found_says_so() -> None:
+    message = MessageSummary(9, WHEN, "S", "a@x.com", True, locations=())
+
+    assert view.render_summary(message).plain.splitlines()[-1] == "On (not found)"
+
+
+def test_no_locations_known_means_no_line() -> None:
+    message = MessageSummary(9, WHEN, "S", "a@x.com", True)
+
+    assert len(view.render_summary(message).plain.splitlines()) == 3
+
+
+def test_the_folder_of_a_read_message_is_gray_like_the_rest() -> None:
+    message = MessageSummary(
+        9, WHEN, "S", "a@x.com", False, locations=(MessageLocation("Work"),)
+    )
+
+    summary = view.render_summary(message)
+
+    assert {style for _, style in colours(summary)} == {"bright_black"}
+    assert summary.plain.splitlines()[-1] == "On Work"
+
+
+def test_a_folder_with_markup_is_shown_literally() -> None:
+    message = MessageSummary(
+        9, WHEN, "S", "a@x.com", True, locations=(MessageLocation("[bold]X[/]"),)
+    )
+
+    assert view.render_summary(message).plain.splitlines()[-1] == "On [bold]X[/]"
 
 
 def test_read_summary_is_all_gray() -> None:

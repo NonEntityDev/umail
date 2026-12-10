@@ -1,0 +1,27 @@
+exit: 0
+--- stdout ---
+Searching emails on All Mail for "x"...
+
+UID   Message                                          
+───────────────────────────────────────────────────────
+103   Dec, 10th of 2026 - 09:30am                      
+      Newest                                           
+      a@x.com                                          
+      On INBOX (UID 13), Folders/Receipts (UID 7)      
+                                                       
+102   Dec, 9th of 2026 - 06:05pm                       
+      With files                                       
+      Bob <bob@x.com>                                  
+      Attachments: 2 application/pdf, 1 application/zip
+      On (not found)                                   
+                                                       
+101   Dec, 8th of 2026 - 07:00am                       
+      [bold]Old[/]                                     
+      c@x.com                                          
+      On INBOX (UID 11)                                
+
+--- stderr ---
+
+--- lower layers ---
+search_content All Mail field=any value='x' limit=None sort=date desc
+locate All Mail [103, 102, 101]

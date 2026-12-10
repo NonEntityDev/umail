@@ -1,14 +1,16 @@
 """Message actions: list, delete (to Trash or for good), move."""
 
+import imaplib
 from collections.abc import Callable, Sequence
 from datetime import date
 from typing import final
 
 from umail.errors import Refused
-from umail.imap import client, content_search, messages
+from umail.imap import client, content_search, locate, messages
 from umail.imap.messages import Message, SortField, SortOrder, Status
 from umail.models import (
     MessageDeletionPlan,
+    MessageLocation,
     MessageSummary,
     MoveResult,
     RawMessage,
@@ -21,15 +23,38 @@ from umail.services.translate import translated
 __all__ = ["MessageService", "SortField", "SortOrder", "Status"]
 
 
-def _summary(message: Message) -> MessageSummary:
-    return MessageSummary(
-        message.uid,
-        message.received,
-        message.subject,
-        message.sender,
-        message.unread,
-        tuple(message.attachments),
-    )
+def _summaries(
+    conn: imaplib.IMAP4, folder: str, found: Sequence[Message]
+) -> tuple[MessageSummary, ...]:
+    """Summaries of ``found``, each with the real folders it is in.
+
+    In a real folder, that is the folder itself. In a view such as All Mail, the
+    folders are looked up by Message-ID (see :mod:`umail.imap.locate`).
+    """
+    if not found:
+        return ()
+    located = locate.locate_messages(conn, folder, [m.uid for m in found])
+    summaries: list[MessageSummary] = []
+    for message in found:
+        places: tuple[MessageLocation, ...]
+        if located is None:
+            places = (MessageLocation(folder),)
+        else:
+            places = tuple(
+                MessageLocation(loc.folder, loc.uid) for loc in located[message.uid]
+            )
+        summaries.append(
+            MessageSummary(
+                message.uid,
+                message.received,
+                message.subject,
+                message.sender,
+                message.unread,
+                tuple(message.attachments),
+                places,
+            )
+        )
+    return tuple(summaries)
 
 
 def _unique(uids: Sequence[int]) -> list[int]:
@@ -68,7 +93,7 @@ class MessageService:
                 after=after,
                 before=before,
             )
-        return tuple(_summary(m) for m in found)
+            return _summaries(conn, folder, found)
 
     def prepare_search(self, term: str, folder: str | None) -> SearchPlan:
         """Understand ``term`` and decide where to search.
@@ -111,7 +136,7 @@ class MessageService:
                 before=before,
                 progress=progress,
             )
-        return tuple(_summary(m) for m in found)
+            return _summaries(conn, plan.folder, found)
 
     def plan_deletion(
         self, folder: str, uids: Sequence[int], *, hard: bool
@@ -132,7 +157,8 @@ class MessageService:
                         f"The messages are already in {trash!r}; "
                         + "use --hard to delete them permanently"
                     )
-        return MessageDeletionPlan(folder, tuple(_summary(m) for m in found), trash)
+            summaries = _summaries(conn, folder, found)
+        return MessageDeletionPlan(folder, summaries, trash)
 
     def delete(self, plan: MessageDeletionPlan) -> None:
         """Carry out ``plan``: move to Trash, or expunge when permanent."""

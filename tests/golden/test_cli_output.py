@@ -12,6 +12,7 @@ import pytest
 
 from tests.golden.harness import World, assert_golden, make_raw, run_scenario
 from umail.imap.client import FolderRename, FolderToDelete, ImapError
+from umail.imap.locate import Location
 from umail.infra.editor import EditorError
 from umail.smtp.client import SendError
 
@@ -54,6 +55,13 @@ def fill_quoted(text: str) -> str:
 
 def setup_no_folders_found(world: World) -> None:
     world.folders = []
+
+
+def setup_scattered_messages(world: World) -> None:
+    world.where = {
+        103: [Location("INBOX", 13), Location("Folders/Receipts", 7)],
+        102: [],
+    }
 
 
 def setup_no_all_folder(world: World) -> None:
@@ -287,6 +295,11 @@ SCENARIOS = [
         "content_search_nothing_found",
         ("email", "search", "zzz"),
         setup=setup_no_messages,
+    ),
+    Scenario(
+        "content_search_shows_where_each_message_is",
+        ("email", "search", "x"),
+        setup=setup_scattered_messages,
     ),
     Scenario("content_search_bad_regex", ("email", "search", "subject:/(/")),
     Scenario("content_search_empty_term", ("email", "search", " ")),

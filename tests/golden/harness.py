@@ -23,8 +23,9 @@ from typer.testing import CliRunner
 from tests.helpers import VALID, write_config
 from umail.cli import app
 from umail.config import ServerConfig
-from umail.imap import client, content_search, messages
+from umail.imap import client, content_search, locate, messages
 from umail.imap.client import Folder, FolderRename, FolderToDelete, ImapError
+from umail.imap.locate import Location
 from umail.imap.messages import Message, SortField, SortOrder, Status
 from umail.infra import editor
 from umail.search.query import Query
@@ -92,6 +93,8 @@ class World:
     )
     trash: str | ImapError = "Trash"
     all_folder: str | ImapError = "All Mail"
+    where: dict[int, list[Location]] = field(default_factory=lambda: {})
+    """Where the messages of All Mail really are (UID 10x: INBOX, UID x)."""
     mark_error: ImapError | None = None
     editor_error: editor.EditorError | None = None
     send_error: smtp_client.SendError | None = None
@@ -190,6 +193,14 @@ def install(monkeypatch: pytest.MonkeyPatch, world: World) -> None:
             raise world.rename_result
         return world.rename_result
 
+    def locating(
+        _conn: imaplib.IMAP4, folder: str, uids: list[int]
+    ) -> dict[int, list[Location]] | None:
+        world.log.append(f"locate {folder} {uids}")
+        if folder != world.all_folder:
+            return None
+        return {u: world.where.get(u, [Location("INBOX", u - 90)]) for u in uids}
+
     def find_all(_conn: imaplib.IMAP4) -> str:
         if isinstance(world.all_folder, ImapError):
             raise world.all_folder
@@ -280,6 +291,7 @@ def install(monkeypatch: pytest.MonkeyPatch, world: World) -> None:
         (messages, "open_folder", open_folder),
         (messages, "find_trash_folder", find_trash),
         (messages, "find_all_folder", find_all),
+        (locate, "locate_messages", locating),
         (content_search, "search_content", search_content),
         (messages, "move_messages", move),
         (messages, "delete_messages", delete),

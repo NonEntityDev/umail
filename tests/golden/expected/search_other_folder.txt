@@ -7,17 +7,21 @@ UID   Message
 103   Dec, 10th of 2026 - 09:30am                      
       Newest                                           
       a@x.com                                          
+      On Work                                          
                                                        
 102   Dec, 9th of 2026 - 06:05pm                       
       With files                                       
       Bob <bob@x.com>                                  
       Attachments: 2 application/pdf, 1 application/zip
+      On Work                                          
                                                        
 101   Dec, 8th of 2026 - 07:00am                       
       [bold]Old[/]                                     
       c@x.com                                          
+      On Work                                          
 
 --- stderr ---
 
 --- lower layers ---
 search Work unread limit=None sort=date desc
+locate Work [103, 102, 101]

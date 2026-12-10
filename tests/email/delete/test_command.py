@@ -10,7 +10,7 @@ from typer.testing import CliRunner
 from tests.helpers import VALID, write_config
 from umail.cli import app
 from umail.config import ServerConfig
-from umail.imap import client, messages
+from umail.imap import client, locate, messages
 from umail.imap.client import ImapError
 from umail.imap.messages import Message
 from umail.models import MessageSummary
@@ -92,7 +92,11 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
     def fake_open(_conn: imaplib.IMAP4, _folder: str, *, readonly: bool) -> None:
         del readonly
 
+    def real_folder(_conn: imaplib.IMAP4, _folder: str, _uids: list[int]) -> None:
+        return None  # the messages are where they were looked for
+
     monkeypatch.setattr(client, "connect", fake_connect)
+    monkeypatch.setattr(locate, "locate_messages", real_folder)
     monkeypatch.setattr(messages, "open_folder", fake_open)
     monkeypatch.setattr(messages, "get_messages", fake_get)
     monkeypatch.setattr(messages, "find_trash_folder", fake_trash)

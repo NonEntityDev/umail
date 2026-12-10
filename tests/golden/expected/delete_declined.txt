@@ -7,6 +7,7 @@ UID   Message
 103   Dec, 10th of 2026 - 09:30am
       Newest                     
       a@x.com                    
+      On INBOX                   
 
 Move this message to Trash? [y/n] (n): 
 --- stderr ---
@@ -14,3 +15,4 @@ Aborted. Nothing was changed.
 
 --- lower layers ---
 get INBOX [103]
+locate INBOX [103]

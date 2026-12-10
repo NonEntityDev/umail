@@ -330,9 +330,35 @@ def _delete_chunk(conn: imaplib.IMAP4, uids: list[int]) -> None:
         raise ImapError(f"Could not expunge {_describe(uids)}")
 
 
-def chunks(uids: list[int], size: int = FETCH_CHUNK_SIZE) -> Iterator[list[int]]:
-    for start in range(0, len(uids), size):
-        yield uids[start : start + size]
+def chunks[T](items: list[T], size: int = FETCH_CHUNK_SIZE) -> Iterator[list[T]]:
+    for start in range(0, len(items), size):
+        yield items[start : start + size]
+
+
+def fetch_literals(
+    conn: imaplib.IMAP4, uids: list[int], section: str
+) -> dict[int, bytes]:
+    """One FETCH of ``section`` (e.g. ``BODY.PEEK[]``) for ``uids``: UID -> bytes.
+
+    UIDs the server does not return (expunged meanwhile) are left out.
+    """
+    typ, data = conn.uid("FETCH", uid_set(uids), f"({section})")
+    if typ != "OK":
+        raise ImapError("Fetching messages failed")
+    entries = cast(list[object], data)
+    found: dict[int, bytes] = {}
+    for index, item in enumerate(entries):
+        if not isinstance(item, tuple) or len(cast(tuple[object, ...], item)) != 2:
+            continue
+        prefix, content = cast(tuple[object, object], item)
+        if not isinstance(prefix, bytes) or not isinstance(content, bytes):
+            continue
+        following = entries[index + 1] if index + 1 < len(entries) else b""
+        trailing = following if isinstance(following, bytes) else b""
+        uid = UID_RE.search(prefix) or UID_RE.search(trailing)
+        if uid is not None:
+            found[int(uid[1])] = content
+    return found
 
 
 def uid_set(uids: list[int]) -> str:

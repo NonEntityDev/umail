@@ -376,10 +376,12 @@ UID   Message
       FWD: Take a look on that
       andre@example.com
       Attachments: 2 application/zip, 1 application/pdf
+      On INBOX
 
 124   Dec, 9th of 2026 - 09:42am
       To be archived.
       patricia@example.com
+      On INBOX
 ```
 
 | Part | Meaning |
@@ -388,6 +390,7 @@ UID   Message
 | Date | When the server received it, in your local time and a 12-hour clock: `Dec, 10th of 2026 - 12:42am`. |
 | Subject | The subject, with encoded words decoded. |
 | Sender | The sender's address. |
+| `On` | The folder(s) the message is stored in, in purple, always the last line. In a normal folder that is the folder you listed. In a folder that only **shows** other mail, such as Proton's All Mail (`\All`) and Starred (`\Flagged`), it is the real place: `On INBOX (UID 42), Folders/Receipts (UID 7)`. A message can be in several folders, and the UID is the one in that folder, so you can use it with `--folder`, for example `email read 42 --folder INBOX`. `On (not found)` means no real folder holds it (or it has no `Message-ID` to find it by). The same summary is shown by `email search` and by the list `email delete` is about to remove. |
 | `Attachments` | The attachments, counted by MIME type (`2 application/zip, 1 application/pdf`), most frequent first. The line only appears when there is at least one. |
 
 A part counts as an attachment when its `Content-Disposition` is `attachment`, or
@@ -397,8 +400,8 @@ counts as one (`message/rfc822`). The MIME types are the ones the sender declare
 file can show up as `application/octet-stream`. The count comes from the message's MIME structure, so no
 attachment content is downloaded.
 
-**Colours.** An unread message has a white UID, a yellow date, a green subject
-and an orange sender. Everything of a read message is gray, so unread mail
+**Colours.** An unread message has a white UID, a yellow date, a green subject,
+an orange sender and a purple `On` line. Everything of a read message is gray, so unread mail
 stands out. When the output is piped or redirected the colours are dropped.
 
 The folder is opened read-only, so searching never marks anything as read.
@@ -485,6 +488,10 @@ the number of messages looked at is shown on a terminal while it runs.
 - So on a big mailbox, narrow the search with `--after`/`--before` and
   `--limit`, or use a field. The folder is opened read-only and nothing is
   marked as read.
+- Finding where each message really is (the `On` line) is done for the messages
+  shown only, after sorting and the limit, by looking up their `Message-ID` in each
+  real folder: a few hundred milliseconds for a screenful, longer if you list or
+  search thousands of messages in All Mail without a limit.
 
 ## 5. Delete and move emails
 

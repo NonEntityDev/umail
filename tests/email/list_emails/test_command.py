@@ -9,7 +9,7 @@ from typer.testing import CliRunner
 from tests.helpers import VALID, write_config
 from umail.cli import app
 from umail.config import ServerConfig
-from umail.imap import client, messages
+from umail.imap import client, locate, messages
 from umail.imap.client import ImapError
 from umail.imap.messages import Message, SortField, SortOrder, Status
 
@@ -68,8 +68,12 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
             ),
         ]
 
+    def real_folder(_conn: imaplib.IMAP4, _folder: str, _uids: list[int]) -> None:
+        return None  # the messages are where they were looked for
+
     monkeypatch.setattr(client, "connect", fake_connect)
     monkeypatch.setattr(messages, "search_messages", fake_search)
+    monkeypatch.setattr(locate, "locate_messages", real_folder)
     return rec
 
 
@@ -252,5 +256,6 @@ def test_output_is_a_table_of_uid_and_summary(tmp_path: Path) -> None:
     assert lines[4].split(None, 1) == ["12", "Dec, 9th of 2026 - 05:30pm"]
     assert lines[5].strip() == "Hello [world]"
     assert lines[6].strip() == "jane@example.com"
-    assert lines[7] == ""
-    assert lines[8].split(None, 1) == ["13", "Dec, 10th of 2026 - 08:05am"]
+    assert lines[7].strip() == "On INBOX"
+    assert lines[8] == ""
+    assert lines[9].split(None, 1) == ["13", "Dec, 10th of 2026 - 08:05am"]

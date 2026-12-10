@@ -7,10 +7,12 @@ UID   Message
 103   Dec, 10th of 2026 - 09:30am
       Newest                     
       a@x.com                    
+      On INBOX                   
                                  
 101   Dec, 8th of 2026 - 07:00am 
       [bold]Old[/]               
       c@x.com                    
+      On INBOX                   
 
 Moved 2 messages (103, 101) from INBOX to Trash.
 
@@ -18,4 +20,5 @@ Moved 2 messages (103, 101) from INBOX to Trash.
 
 --- lower layers ---
 get INBOX [103, 101]
+locate INBOX [103, 101]
 move [103, 101] -> Trash

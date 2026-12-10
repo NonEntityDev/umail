@@ -9,22 +9,19 @@ import imaplib
 import logging
 from collections.abc import Callable
 from datetime import date
-from typing import cast
 
-from umail.imap.client import ImapError
 from umail.imap.messages import (
-    UID_RE,
     Message,
     SortField,
     SortOrder,
     chunks,
+    fetch_literals,
     fetch_messages,
     imap_date,
     open_folder,
     received_stamps,
     search_uids,
     sort_key,
-    uid_set,
 )
 from umail.search.haystack import haystack_of
 from umail.search.query import Query, matches
@@ -83,7 +80,9 @@ def search_content(
     matched: list[int] = []
     looked_at = 0
     for batch in chunks(scan, MESSAGE_CHUNK if whole else HEADER_CHUNK):
-        raws = _fetch_raw(conn, batch, whole=whole)
+        raws = fetch_literals(
+            conn, batch, "BODY.PEEK[]" if whole else "BODY.PEEK[HEADER]"
+        )
         matched += [
             uid
             for uid in batch
@@ -98,27 +97,3 @@ def search_content(
     logger.debug("%d of %d messages in %r match", len(matched), len(scan), folder)
     found = fetch_messages(conn, matched)
     return sorted(found, key=sort_key(sort_by), reverse=descending)[:limit]
-
-
-def _fetch_raw(
-    conn: imaplib.IMAP4, uids: list[int], *, whole: bool
-) -> dict[int, bytes]:
-    """The raw messages (or just their headers) of ``uids``, without marking them."""
-    section = "BODY.PEEK[]" if whole else "BODY.PEEK[HEADER]"
-    typ, data = conn.uid("FETCH", uid_set(uids), f"({section})")
-    if typ != "OK":
-        raise ImapError("Fetching messages failed")
-    entries = cast(list[object], data)
-    found: dict[int, bytes] = {}
-    for index, item in enumerate(entries):
-        if not isinstance(item, tuple) or len(cast(tuple[object, ...], item)) != 2:
-            continue
-        prefix, content = cast(tuple[object, object], item)
-        if not isinstance(prefix, bytes) or not isinstance(content, bytes):
-            continue
-        following = entries[index + 1] if index + 1 < len(entries) else b""
-        trailing = following if isinstance(following, bytes) else b""
-        uid = UID_RE.search(prefix) or UID_RE.search(trailing)
-        if uid is not None:
-            found[int(uid[1])] = content
-    return found

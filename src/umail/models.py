@@ -51,6 +51,15 @@ class FolderDeletionPlan:
 
 
 @dataclass(frozen=True)
+class MessageLocation:
+    """A folder a message is stored in (written with ``/`` between levels)."""
+
+    folder: str
+    uid: int | None = None
+    """The message's UID in that folder, when it differs from the one listed."""
+
+
+@dataclass(frozen=True)
 class MessageSummary:
     """The headline facts of a message. ``uid`` is unique within its folder."""
 
@@ -61,6 +70,9 @@ class MessageSummary:
     unread: bool = False
     attachments: tuple[tuple[str, int], ...] = ()
     """Attachments as ``(mime type, count)`` pairs, most frequent first."""
+    locations: tuple[MessageLocation, ...] | None = None
+    """The folders the message is stored in, which may be none that could be
+    found; ``None`` if that was not looked into."""
 
 
 @dataclass(frozen=True)

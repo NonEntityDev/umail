@@ -7,8 +7,10 @@ UID   Message
 103   Dec, 10th of 2026 - 09:30am
       Newest                     
       a@x.com                    
+      On INBOX                   
 
 --- stderr ---
 
 --- lower layers ---
 search INBOX unread limit=1 sort=date asc
+locate INBOX [103]

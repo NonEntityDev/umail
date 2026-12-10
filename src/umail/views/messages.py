@@ -9,7 +9,12 @@ from rich.table import Table
 from rich.text import Text
 
 from umail.infra.console import err, out
-from umail.models import MessageDeletionPlan, MessageSummary, MoveResult
+from umail.models import (
+    MessageDeletionPlan,
+    MessageLocation,
+    MessageSummary,
+    MoveResult,
+)
 
 UID_STYLE = "bright_white"
 DATE_STYLE = "yellow"
@@ -52,7 +57,7 @@ def format_received(received: datetime) -> str:
 
 
 def render_summary(message: MessageSummary) -> Text:
-    """Date, subject and sender, one per line (plus attachments when there are)."""
+    """One line each for date, subject, sender, attachments (if any) and folders."""
     lines = [
         (format_received(message.received), DATE_STYLE),
         (message.subject, SUBJECT_STYLE),
@@ -61,12 +66,25 @@ def render_summary(message: MessageSummary) -> Text:
     if message.attachments:
         listed = ", ".join(f"{count} {mime}" for mime, count in message.attachments)
         lines.append((f"Attachments: {listed}", READ_ROW_STYLE))
+    if message.locations is not None:
+        lines.append((_where(message.locations), HIGHLIGHT_STYLE))
     text = Text()
     for number, (line, style) in enumerate(lines):
         if number:
             text.append("\n")
         text.append(line, style=style if message.unread else READ_ROW_STYLE)
     return text
+
+
+def _where(locations: Sequence[MessageLocation]) -> str:
+    """``On INBOX (UID 4), Archive (UID 9)``; the UID only when it is another one."""
+    if not locations:
+        return "On (not found)"
+    places = [
+        loc.folder if loc.uid is None else f"{loc.folder} (UID {loc.uid})"
+        for loc in locations
+    ]
+    return "On " + ", ".join(places)
 
 
 def render_messages(messages: Sequence[MessageSummary]) -> Table:
