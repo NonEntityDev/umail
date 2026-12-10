@@ -43,9 +43,10 @@ class OutboxService:
     ) -> ForwardPreparation:
         """A draft that forwards a message (read without marking it as read)."""
         raw = self._fetch(folder, uid)
-        result = build_forward(
-            raw, as_attachment=as_attachment, keep_attachments=keep_attachments
-        )
+        with translated():
+            result = build_forward(
+                raw, as_attachment=as_attachment, keep_attachments=keep_attachments
+            )
         return ForwardPreparation(result.draft, tuple(result.skipped))
 
     def prepare_reply(
@@ -53,10 +54,21 @@ class OutboxService:
     ) -> Draft:
         """A draft that answers a message (read without marking it as read)."""
         raw = self._fetch(folder, uid)
+        return self._reply(raw, reply_all=reply_all, quote=quote)
+
+    def prepare_replies(self, folder: str, uid: int) -> tuple[Draft, Draft]:
+        """The reply to the sender only and the reply to all, each quoting."""
+        raw = self._fetch(folder, uid)
+        return (
+            self._reply(raw, reply_all=False, quote=True),
+            self._reply(raw, reply_all=True, quote=True),
+        )
+
+    def _reply(self, raw: bytes, *, reply_all: bool, quote: bool) -> Draft:
         with translated():
             config = self._credentials.config()
-        own = list(dict.fromkeys([config.smtp.email, config.imap.email]))
-        return build_reply(raw, reply_all=reply_all, quote=quote, own=own)
+            own = list(dict.fromkeys([config.smtp.email, config.imap.email]))
+            return build_reply(raw, reply_all=reply_all, quote=quote, own=own)
 
     def send(self, draft: Draft) -> SendReceipt:
         """Send ``draft``; raises ``SendFailed`` if it could not be sent."""

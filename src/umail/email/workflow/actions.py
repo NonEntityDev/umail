@@ -8,6 +8,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from umail.boundary import show_error
+from umail.compose.draft import Draft
+from umail.email.compose_flow import Outcome
+from umail.email.forward_flow import send_forward
+from umail.email.reply_flow import send_reply
 from umail.errors import MailboxError, Refused
 from umail.models import MessageSummary
 from umail.prompts import ask
@@ -92,3 +96,46 @@ def _pick(found: tuple[str, ...]) -> str | None:
             return None
         if typed.isdecimal() and 1 <= int(typed) <= len(found):
             return found[int(typed) - 1]
+
+
+def reply(session: Session, message: MessageSummary) -> bool:
+    uid = message.uid
+    to_sender, to_all = session.services.outbox.prepare_replies(session.folder, uid)
+    initial: Draft | None = to_sender
+    if (to_sender.to, to_sender.cc) != (to_all.to, to_all.cc):
+        initial = _sender_or_all(to_sender, to_all)
+    if initial is None:
+        return False
+    outcome = send_reply(session.services, session.folder, uid, initial)
+    return _after_writing(session, uid, outcome)
+
+
+def _sender_or_all(to_sender: Draft, to_all: Draft) -> Draft | None:
+    """The draft the user picks; ``None`` to go back."""
+    while True:
+        choice = ask("Reply to (s)ender or (a)ll? [s]")
+        if choice is None:
+            return None
+        if choice.lower() in ("", "s"):
+            return to_sender
+        if choice.lower() == "a":
+            return to_all
+
+
+def forward(session: Session, message: MessageSummary) -> bool:
+    preparation = session.services.outbox.prepare_forward(
+        session.folder, message.uid, as_attachment=False, keep_attachments=True
+    )
+    outcome = send_forward(session.services, preparation)
+    return _after_writing(session, message.uid, outcome)
+
+
+def _after_writing(session: Session, uid: int, outcome: Outcome) -> bool:
+    """Mark the original as read once something was sent or saved, and move on."""
+    if outcome is Outcome.ABANDONED:
+        return False
+    try:
+        session.services.messages.mark_read(session.folder, uid)
+    except MailboxError as e:
+        show_error(str(e))  # the message is out: going back could send it twice
+    return True

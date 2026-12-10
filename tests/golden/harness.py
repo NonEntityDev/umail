@@ -110,6 +110,7 @@ class World:
     append_error: ImapError | None = None
     move_error: ImapError | None = None
     unmark_error: ImapError | None = None
+    seen_error: ImapError | None = None
     gone: set[int] = field(default_factory=lambda: set[int]())
     """Messages that are listed but no longer there to be fetched."""
     editor_error: editor.EditorError | None = None
@@ -266,6 +267,8 @@ def install(monkeypatch: pytest.MonkeyPatch, world: World) -> None:
         return world.raw
 
     def mark_seen(_conn: imaplib.IMAP4, folder: str, uid: int) -> None:
+        if world.seen_error:
+            raise world.seen_error
         world.log.append(f"mark_seen {folder} {uid}")
 
     def mark_unseen(_conn: imaplib.IMAP4, folder: str, uid: int) -> None:

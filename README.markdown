@@ -28,6 +28,7 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 | `umail email reply UID` | Reply to a message, threaded with the original ([section 10](#10-reply-to-an-email)). |
 | `umail email forward UID` | Forward a message, inline or as an attachment ([section 9](#9-forward-an-email)). |
 | `umail email new` | Write a Markdown message in `$EDITOR` and send it ([section 7](#7-write-a-new-email)). |
+| `umail email workflow` | Go through unread messages one by one and act on each ([section 11](#11-work-through-your-unread-mail)). |
 
 Global options, before the command: `-c/--config PATH` uses another settings file
 and `-m/--mailbox NAME` another mailbox than the first one in it
@@ -1070,6 +1071,49 @@ attach: []
   be skipped, the draft saved when you answer no, no copy in the Sent folder, the
   local file after a failed send,
   cancelling by closing the editor without changes) is as in section 7.
+
+## 11. Work through your unread mail
+
+```sh
+umail email workflow                       # unread messages of INBOX
+umail email workflow --folder Work -n 10   # at most 10 of them
+```
+
+A focus session: each unread message opens in `$EDITOR` (as `email read` shows
+it), and when you close it you choose one thing to do with it. Then the next one
+opens.
+
+```
+Using mailbox mailbox.
+
+[1/3] UID 482 · Alice <alice@x.com> · Quarterly report
+(r)eply  (f)orward  (m)ove  s(p)am  (d)elete  (s)kip  (q)uit
+>
+```
+
+Type the letter and press Enter.
+
+| Key | What happens |
+|-----|--------------|
+| `r` | Reply. If replying to all would reach more people, you are asked `(s)ender or (a)ll?` first (Enter: the sender). The original is quoted; recipients, subject and attachments are edited in the note. |
+| `f` | Forward inline, with the original's attachments. Add the recipient under `to`. |
+| `m` | Move to a folder: type any part of its name. One match moves at once; several are numbered; `?` lists them all; an empty line goes back. |
+| `p` | Move to the Junk (spam) folder, without asking. |
+| `d` | Move to Trash, without asking. The workflow never deletes permanently. |
+| `s` | Skip to the next message. |
+| `q` | End the session (Ctrl-C at the menu does the same). |
+
+- **Moving on:** only a completed action opens the next message. If you leave a
+  reply or forward unchanged, or something fails, you are back at the menu.
+- **Sending** asks for confirmation as in sections 7, 9 and 10; answering no
+  saves a draft, which also counts as done.
+- **Unread:** a message you act on is marked as read. One you skip, or quit on,
+  stays unread and shows up again next time.
+- **Which messages:** the unread ones are listed once, at the start, newest
+  first. Mail arriving during the session waits for the next one. `--limit`/`-n`
+  also counts the messages you skip.
+- For other forward options (`--as-attachment`, `--no-attachments`), quit and use
+  `umail email forward` with the UID shown above the menu.
 
 ## Logging
 

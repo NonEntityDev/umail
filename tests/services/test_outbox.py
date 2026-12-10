@@ -11,7 +11,13 @@ import pytest
 from tests.helpers import VALID, write_config
 from umail.compose.draft import Draft
 from umail.config import ServerConfig
-from umail.errors import ConfigurationError, NotFound, Refused, SendFailed
+from umail.errors import (
+    ConfigurationError,
+    InvalidInput,
+    NotFound,
+    Refused,
+    SendFailed,
+)
 from umail.imap import client, messages
 from umail.models import Identity, SendReceipt
 from umail.services.connection import Connections
@@ -217,3 +223,34 @@ def test_save_to_drafts_without_a_drafts_folder(tmp_path: Path, world: World) ->
         _ = outbox(tmp_path).save_to_drafts(DRAFT)
 
     assert world.appended == []
+
+
+def test_prepare_replies_gives_both_drafts_from_one_fetch(
+    tmp_path: Path, world: World
+) -> None:
+    sender, everyone = outbox(tmp_path).prepare_replies("INBOX", 5)
+
+    assert (sender.to, sender.cc) == (("Patricia <patricia@x.com>",), ())
+    assert everyone.cc == ("Bob <bob@x.com>",)
+    assert "> Please check" in sender.body
+    assert world.fetched == [("INBOX", 5)]
+
+
+@pytest.mark.parametrize("both", [True, False])
+def test_replying_to_an_unreadable_sender_is_invalid_input(
+    both: bool, tmp_path: Path, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    del world
+
+    def fetch(_c: imaplib.IMAP4, _folder: str, _uid: int) -> bytes:
+        return b"From: nobody\r\nSubject: x\r\n\r\nhi\r\n"
+
+    monkeypatch.setattr(messages, "fetch_raw_message", fetch)
+
+    with pytest.raises(InvalidInput, match="Invalid address"):
+        if both:
+            _ = outbox(tmp_path).prepare_replies("INBOX", 5)
+        else:
+            _ = outbox(tmp_path).prepare_reply(
+                "INBOX", 5, reply_all=False, quote=True
+            )

@@ -3,9 +3,11 @@ from pathlib import Path
 import pytest
 
 from tests.email.workflow.support import MENU, folder, log, run, said, world
+from tests.golden.harness import World, make_raw
 from umail.imap.client import ImapError
 from umail.infra.editor import EditorError
 from umail.render import markdown
+from umail.smtp.client import SendError
 
 pytestmark = pytest.mark.usefixtures("utc")
 
@@ -291,3 +293,180 @@ def test_typed_text_matches_whatever_the_case(
     _ = run(monkeypatch, tmp_path, state, "m\nentrada\nq\n")
 
     assert log(state, "find_folder") == ["find_folder Entrada ções"]
+
+
+def write_reply(text: str) -> str:
+    return text.replace("\n\n\n>", "\n\nThanks, will do.\n\n>", 1)
+
+
+def add_recipient(text: str) -> str:
+    return text.replace("to: []", "to:\n  - ana@x.com", 1)
+
+
+def unchanged(text: str) -> str:
+    return text
+
+
+def raw_message(sender: str, to: str = "Andre <andre@example.com>") -> bytes:
+    return (
+        f"From: {sender}\r\nTo: {to}\r\nSubject: Hi\r\n"
+        + "Message-ID: <one@x.com>\r\n\r\nHello\r\n"
+    ).encode()
+
+
+def sent(state: World) -> str:
+    return next(iter(log(state, "--- sent ---")), "")
+
+
+QUESTION = "Reply to (s)ender or (a)ll? [s]"
+
+
+@pytest.mark.parametrize(
+    ("answer", "copied"),
+    [("", False), ("s", False), ("a", True), ("x\na", True)],
+)
+def test_reply_asks_sender_or_all_when_others_are_on_it(
+    answer: str,
+    copied: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    state = world()
+    state.edits = [write_reply]
+
+    output = run(monkeypatch, tmp_path, state, f"r\n{answer}\ny\nq\n")
+
+    assert QUESTION in said(output)
+    assert ("carol@x.com" in sent(state)) is copied
+    assert "To: patricia@x.com" not in sent(state)  # the name is kept
+    assert "patricia@x.com" in sent(state)
+
+
+def test_reply_to_a_message_only_to_me_asks_nothing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+    state.raw = raw_message("Bob <bob@x.com>")
+    state.edits = [write_reply]
+
+    output = run(monkeypatch, tmp_path, state, "r\ny\nq\n")
+
+    assert QUESTION not in said(output)
+    assert "To: Bob <bob@x.com>" in sent(state)
+    assert log(state, "mark_answered", "mark_seen") == [
+        "mark_answered INBOX 103",
+        "mark_seen INBOX 103",
+    ]
+    assert log(state, "fetch")[-1] == "fetch INBOX 102"
+
+
+def test_a_reply_saved_as_draft_moves_on_without_marking_answered(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+    state.raw = raw_message("Bob <bob@x.com>")
+    state.edits = [write_reply]
+
+    output = run(monkeypatch, tmp_path, state, "r\nn\nq\n")
+
+    assert "Saved to Drafts. Not sent." in said(output)
+    assert log(state, "--- sent", "mark_answered") == []
+    assert log(state, "mark_seen") == ["mark_seen INBOX 103"]
+    assert log(state, "fetch")[-1] == "fetch INBOX 102"
+
+
+@pytest.mark.parametrize(("key", "raw"), [("r", True), ("f", False)])
+def test_an_abandoned_note_returns_to_the_menu(
+    key: str, raw: bool, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+    if raw:
+        state.raw = raw_message("Bob <bob@x.com>")
+    state.edits = [unchanged]
+
+    output = run(monkeypatch, tmp_path, state, f"{key}\nq\n")
+
+    assert said(output).count(MENU) == 2
+    assert log(state, "mark_seen", "--- sent", "--- appended") == []
+
+
+def test_leaving_the_reply_question_returns_to_the_menu(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+
+    output = run(monkeypatch, tmp_path, state, "r\n")
+
+    assert "Stopped." in said(output)
+    assert log(state, "--- editor opened", "mark_seen") == []
+
+
+def test_forward_sends_with_attachments_and_marks_read(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+    state.raw = make_raw(attachments=[("a.pdf", b"%PDF")])
+    state.edits = [add_recipient]
+
+    output = run(monkeypatch, tmp_path, state, "f\ny\nq\n")
+
+    assert output.startswith("exit: 0")
+    assert "attachment: a.pdf" in sent(state)
+    assert log(state, "mark_seen") == ["mark_seen INBOX 103"]
+    assert log(state, "fetch")[-1] == "fetch INBOX 102"
+
+
+def test_a_failed_send_returns_to_the_menu_and_keeps_the_text(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+    state.edits = [add_recipient]
+    state.send_error = SendError("Cannot connect to smtp.example.com:587: refused")
+
+    output = run(monkeypatch, tmp_path, state, "f\ny\nq\n")
+
+    assert output.startswith("exit: 0")
+    assert "Your message was saved to" in said(output)
+    assert said(output).count(MENU) == 2
+    assert log(state, "mark_seen") == []
+
+
+def test_a_failed_answered_flag_warns_and_moves_on(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+    state.raw = raw_message("Bob <bob@x.com>")
+    state.edits = [write_reply]
+    state.mark_error = ImapError("Could not mark message 103 as answered")
+
+    output = run(monkeypatch, tmp_path, state, "r\ny\nq\n")
+
+    assert "the reply was sent" in said(output)
+    assert log(state, "mark_seen") == ["mark_seen INBOX 103"]
+    assert log(state, "fetch")[-1] == "fetch INBOX 102"
+
+
+def test_a_failed_read_mark_after_sending_still_moves_on(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+    state.edits = [add_recipient]
+    state.seen_error = ImapError("Could not mark message 103 as read")
+
+    output = run(monkeypatch, tmp_path, state, "f\ny\nq\n")
+
+    assert "Error: Could not mark message 103 as read" in said(output)
+    assert log(state, "fetch")[-1] == "fetch INBOX 102"
+
+
+def test_replying_to_an_unreadable_sender_returns_to_the_menu(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+    state.raw = raw_message("nobody")
+
+    output = run(monkeypatch, tmp_path, state, "r\nq\n")
+
+    assert output.startswith("exit: 0")
+    assert "Error: Invalid address: nobody" in said(output)
+    assert said(output).count(MENU) == 2
