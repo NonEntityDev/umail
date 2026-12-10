@@ -1,5 +1,6 @@
 import imaplib
 from pathlib import Path
+from types import SimpleNamespace
 from typing import cast, final
 
 import pytest
@@ -23,7 +24,7 @@ from umail.models import (
 )
 from umail.services.connection import Connections
 from umail.services.credentials import Credentials
-from umail.services.folders import FolderService
+from umail.services.folders import FolderService, match_folders
 
 
 @final
@@ -258,3 +259,43 @@ def test_rename_failures_are_domain_errors(
     with pytest.raises(expected, match=str(raised)):
         _ = service.rename("A", "B")
     assert conn.logouts == 1
+
+
+FOLDERS = ("Entrada ções", "Work", "Work/Clients")
+
+
+@pytest.mark.parametrize(
+    ("typed", "found"),
+    [
+        ("work", ("Work",)),
+        ("wor", ("Work", "Work/Clients")),
+        ("clients", ("Work/Clients",)),
+        ("ENTRADA", ("Entrada ções",)),
+        ("zzz", ()),
+    ],
+)
+def test_match_folders(typed: str, found: tuple[str, ...]) -> None:
+    assert match_folders(typed, FOLDERS) == found
+
+
+def test_move_targets_leave_out_what_cannot_be_chosen(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def connect(_c: ServerConfig, _p: str) -> imaplib.IMAP4:
+        return cast(imaplib.IMAP4, cast(object, SimpleNamespace(logout=lambda: None)))
+
+    def folders(_c: imaplib.IMAP4) -> list[client.Folder]:
+        return [
+            client.Folder("work", ".", ()),
+            client.Folder("INBOX", ".", ()),
+            client.Folder("All Mail", ".", ("\\All",)),
+            client.Folder("Folders", ".", ("\\Noselect",)),
+            client.Folder("Folders.Receipts", ".", ()),
+            client.Folder("Gone", ".", ("\\NonExistent",)),
+        ]
+
+    monkeypatch.setattr(client, "connect", connect)
+    monkeypatch.setattr(client, "list_folders", folders)
+    service = FolderService(Connections(Credentials(write_config(tmp_path, VALID))))
+
+    assert service.move_targets("inbox") == ("Folders/Receipts", "work")

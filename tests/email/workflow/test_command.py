@@ -214,3 +214,80 @@ def test_a_message_that_cannot_be_rendered_opens_raw(
     assert log(state, "--- viewed")[0].startswith("--- viewed 103.eml ---")
     assert "could not be converted to Markdown" in said(output)
     assert MENU in said(output)
+
+
+def test_move_with_one_match_moves_at_once(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+
+    output = run(monkeypatch, tmp_path, state, "m\nclients\nq\n")
+
+    assert log(state, "find_folder", *READ_STATE)[:2] == [
+        "mark_seen INBOX 103",
+        "find_folder Work/Clients",
+    ]
+    assert len(log(state, "move")) == 1
+    assert "Moved message 103 from INBOX to Work/Clients." in said(output)
+    assert log(state, "fetch")[-1] == "fetch INBOX 102"
+
+
+def test_move_with_several_matches_asks_which(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+
+    output = run(monkeypatch, tmp_path, state, "m\nwor\n2\nq\n")
+
+    assert "1 Work 2 Work/Clients" in " ".join(said(output).split())
+    assert log(state, "find_folder") == ["find_folder Work/Clients"]
+
+
+def test_a_bad_pick_is_asked_again(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+
+    output = run(monkeypatch, tmp_path, state, "m\nwor\n0\n9\nabc\n1\nq\n")
+
+    assert output.startswith("exit: 0")
+    assert log(state, "find_folder") == ["find_folder Work"]
+    assert len(log(state, "move")) == 1
+
+
+def test_no_match_then_all_folders_then_back_to_the_menu(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+
+    output = run(monkeypatch, tmp_path, state, "m\nzzz\n?\n\nq\n")
+
+    text = said(output)
+    assert "No folder matches zzz." in text
+    for name in ("Drafts", "Sent", "Spam", "Trash", "Work/Clients", "Entrada ções"):
+        assert name in text
+    assert "All Mail" not in text
+    assert text.count(MENU) == 2
+    assert log(state, *READ_STATE) == []
+
+
+@pytest.mark.parametrize("stdin", ["m\nwor\n\nq\n", "m\n"])
+def test_leaving_the_move_prompts_moves_nothing(
+    stdin: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+
+    output = run(monkeypatch, tmp_path, state, stdin)
+
+    assert "Stopped." in said(output)
+    assert log(state, *READ_STATE) == []
+
+
+def test_typed_text_matches_whatever_the_case(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+
+    _ = run(monkeypatch, tmp_path, state, "m\nentrada\nq\n")
+
+    assert log(state, "find_folder") == ["find_folder Entrada ções"]

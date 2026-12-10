@@ -10,8 +10,11 @@ from dataclasses import dataclass
 from umail.boundary import show_error
 from umail.errors import MailboxError, Refused
 from umail.models import MessageSummary
+from umail.prompts import ask
 from umail.services.container import Services
+from umail.services.folders import match_folders
 from umail.views import messages as view
+from umail.views import workflow as workflow_view
 
 
 @dataclass(frozen=True)
@@ -54,3 +57,38 @@ def delete(session: Session, message: MessageSummary) -> bool:
 
 def spam(session: Session, message: MessageSummary) -> bool:
     return _move_to_special(session, message.uid, "\\Junk", "Junk")
+
+
+def move(session: Session, message: MessageSummary) -> bool:
+    targets = session.services.folders.move_targets(session.folder)
+    chosen = _choose(targets)
+    if chosen is None:
+        return False
+    return move_to(session, message.uid, chosen)
+
+
+def _choose(targets: tuple[str, ...]) -> str | None:
+    """The folder picked by typing part of its name; ``None`` to go back."""
+    while True:
+        typed = ask("Move to:")
+        if not typed:
+            return None
+        if typed == "?":
+            workflow_view.show_folders(targets)
+            continue
+        found = match_folders(typed, targets)
+        if len(found) == 1:
+            return found[0]
+        if found:
+            return _pick(found)
+        workflow_view.show_no_match(typed)
+
+
+def _pick(found: tuple[str, ...]) -> str | None:
+    workflow_view.show_choices(found)
+    while True:
+        typed = ask(f"Folder [1-{len(found)}]:")
+        if not typed:
+            return None
+        if typed.isdecimal() and 1 <= int(typed) <= len(found):
+            return found[int(typed) - 1]

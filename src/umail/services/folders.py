@@ -1,6 +1,7 @@
 """Folder actions: list, create, delete."""
 
 import builtins
+from collections.abc import Sequence
 from typing import final
 
 from umail.errors import PartialFailure
@@ -14,6 +15,21 @@ from umail.models import (
 from umail.services.connection import Connections
 from umail.services.translate import translate, translated
 
+# folders that hold no messages of their own to move into
+_NOT_TARGETS = frozenset({"\\noselect", "\\nonexistent", "\\all"})
+
+
+def match_folders(typed: str, folders: Sequence[str]) -> tuple[str, ...]:
+    """The folders whose path contains ``typed``, whatever the case.
+
+    A folder whose whole path is ``typed`` is the only answer.
+    """
+    wanted = typed.casefold()
+    exact = tuple(f for f in folders if f.casefold() == wanted)
+    if len(exact) == 1:
+        return exact
+    return tuple(f for f in folders if wanted in f.casefold())
+
 
 @final
 class FolderService:
@@ -26,6 +42,18 @@ class FolderService:
             found = client.list_folders(conn)
         ordered = sorted(found, key=lambda f: (f.name.casefold(), f.name))
         return tuple(FolderInfo(f.name, f.delimiter, tuple(f.flags)) for f in ordered)
+
+    def move_targets(self, source: str) -> tuple[str, ...]:
+        """The folders a message of ``source`` can be moved to, written with ``/``."""
+        with translated(), self._connections.open() as conn:
+            found = client.list_folders(conn)
+        paths = (
+            client.shown_path(folder)
+            for folder in found
+            if not _NOT_TARGETS.intersection(flag.lower() for flag in folder.flags)
+        )
+        others = (p for p in paths if p.casefold() != source.casefold())
+        return tuple(sorted(others, key=str.casefold))
 
     def create(self, path: str) -> tuple[str, ...]:
         """Create ``path`` and its missing parents; return the names created."""

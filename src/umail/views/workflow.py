@@ -1,5 +1,7 @@
 """How the workflow's header, menu and notices are shown."""
 
+from collections.abc import Sequence
+
 from rich.text import Text
 
 from umail.infra.console import err, out
@@ -25,6 +27,20 @@ def show_header(position: int, total: int, message: MessageSummary) -> None:
 
 def show_menu() -> None:
     out.print(Text(MENU), soft_wrap=True)
+
+
+def show_folders(folders: Sequence[str]) -> None:
+    for name in folders:
+        out.print(name, markup=False, soft_wrap=True)
+
+
+def show_choices(folders: Sequence[str]) -> None:
+    for number, name in enumerate(folders, start=1):
+        out.print(f"{number}  {name}", markup=False, soft_wrap=True)
+
+
+def show_no_match(typed: str) -> None:
+    out.print(f"No folder matches {typed}.", markup=False, soft_wrap=True)
 
 
 def show_no_unread(folder: str) -> None:

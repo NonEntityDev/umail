@@ -16,6 +16,7 @@ from umail.views import workflow as view
 from umail.views.mailbox import show_mailbox
 
 ACTIONS: dict[str, actions.Action] = {
+    "m": actions.move,
     "d": actions.delete,
     "p": actions.spam,
 }
