@@ -55,7 +55,7 @@ def test_views_do_not_call_services_or_protocols() -> None:
 
 def test_commands_do_not_speak_imap_or_smtp() -> None:
     forbidden = ("imaplib", "smtplib", "umail.imap", "umail.smtp")
-    paths = files("**/command.py") + files("email/compose_flow.py")
+    paths = files("**/command.py") + files("email/*_flow.py")
 
     assert offenders(paths, forbidden) == []
 

@@ -1,25 +1,15 @@
 """``umail email read``: open a message in the editor, then mark it as read."""
 
-import logging
-from enum import StrEnum
 from typing import Annotated, cast
 
 import typer
 
 from umail.boundary import handled
 from umail.context import AppContext
+from umail.email.read_flow import Format, open_message
 from umail.errors import InvalidInput, MailboxError
-from umail.infra import editor
-from umail.render import markdown
 from umail.views import messages as view
 from umail.views.mailbox import show_mailbox
-
-logger = logging.getLogger(__name__)
-
-
-class Format(StrEnum):
-    FRONTMATTER = "frontmatter"
-    RAW = "raw"
 
 
 @handled
@@ -61,20 +51,11 @@ def read(
     # cannot outlive the server's idle timeout.
     raw = services.messages.fetch(folder, uid).data
 
-    data, filename = raw, f"{uid}.eml"
-    if output_format is Format.FRONTMATTER:
-        try:
-            rendered = markdown.render(raw, uid=uid, folder=folder)
-        except Exception as e:  # untrusted input must never crash the viewer
-            logger.debug("Could not render message %d", uid, exc_info=True)
-            raise InvalidInput(
-                f"Could not convert message {uid} to Markdown ({e}); try --format raw"
-            ) from e
-        data, filename = rendered.markdown.encode("utf-8"), rendered.filename
-
     try:
-        editor.open_in_editor(data, filename)
-    except editor.EditorError as e:
+        open_message(raw, uid, folder, output_format)
+    except InvalidInput:
+        raise
+    except MailboxError as e:
         raise MailboxError(f"{e}. Message {uid} was not marked as read.") from e
 
     if keep_unread:

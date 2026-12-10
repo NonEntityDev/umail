@@ -5,11 +5,10 @@ from typing import Annotated, cast
 
 import typer
 
-from umail.boundary import handled, show_error
+from umail.boundary import handled
 from umail.context import AppContext
-from umail.email.compose_flow import compose_and_send, with_options
-from umail.errors import MailboxError
-from umail.views import compose as view
+from umail.email.compose_flow import with_options
+from umail.email.reply_flow import send_reply
 from umail.views.mailbox import show_mailbox
 
 
@@ -66,16 +65,7 @@ def reply(
     )
     initial = with_options(base, to=to, cc=cc, bcc=bcc, subject=subject, attach=attach)
 
-    def mark_answered() -> None:
-        try:
-            services.messages.mark_answered(folder, uid)
-        except MailboxError as e:
-            show_error(str(e))
-            view.show_answer_warning(uid)
-        else:
-            view.show_marked_answered(uid)
-
-    compose_and_send(services, initial, on_sent=mark_answered)
+    _ = send_reply(services, folder, uid, initial)
 
 
 def register(app: typer.Typer) -> None:

@@ -7,9 +7,8 @@ import typer
 
 from umail.boundary import handled
 from umail.context import AppContext
-from umail.email.compose_flow import compose_and_send, with_options
+from umail.email.forward_flow import send_forward
 from umail.errors import InvalidInput
-from umail.views import compose as view
 from umail.views.mailbox import show_mailbox
 
 
@@ -68,11 +67,9 @@ def forward(
     result = services.outbox.prepare_forward(
         folder, uid, as_attachment=as_attachment, keep_attachments=not no_attachments
     )
-    view.show_skipped_attachments(result.skipped)
-    initial = with_options(
-        result.draft, to=to, cc=cc, bcc=bcc, subject=subject, attach=attach
+    _ = send_forward(
+        services, result, to=to, cc=cc, bcc=bcc, subject=subject, attach=attach
     )
-    compose_and_send(services, initial)
 
 
 def register(app: typer.Typer) -> None:
