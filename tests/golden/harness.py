@@ -17,7 +17,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from email.message import EmailMessage
-from email.policy import SMTP
+from email.parser import BytesParser
+from email.policy import SMTP, default
 from pathlib import Path
 from typing import cast, final
 
@@ -100,6 +101,7 @@ class World:
     where: dict[int, list[Location]] = field(default_factory=lambda: {})
     """Where the messages of All Mail really are (UID 10x: INBOX, UID x)."""
     mark_error: ImapError | None = None
+    append_error: ImapError | None = None
     editor_error: editor.EditorError | None = None
     send_error: smtp_client.SendError | None = None
     connect_error: ImapError | None = None
@@ -257,6 +259,18 @@ def install(monkeypatch: pytest.MonkeyPatch, world: World) -> None:
             raise world.mark_error
         world.log.append(f"mark_answered {folder} {uid}")
 
+    def append_message(
+        _conn: imaplib.IMAP4, folder: str, data: bytes, flags: str
+    ) -> None:
+        if world.append_error:
+            raise world.append_error
+        saved = BytesParser(policy=default).parsebytes(data)
+        world.log.append(f"--- appended to {folder} {flags} ---")
+        for name in ("To", "Cc", "Bcc", "Subject"):
+            value = cast(object, saved[name])
+            if value is not None:
+                world.log.append(f"{name}: {value}")
+
     def open_in_editor(data: bytes, filename: str) -> None:
         world.log.append(
             f"--- viewed {filename} ---\n{data.decode('utf-8', 'replace')}"
@@ -303,6 +317,7 @@ def install(monkeypatch: pytest.MonkeyPatch, world: World) -> None:
         (messages, "delete_messages", delete),
         (messages, "fetch_raw_message", fetch),
         (messages, "mark_seen", mark_seen),
+        (messages, "append_message", append_message),
         (messages, "mark_answered", mark_answered),
         (editor, "open_in_editor", open_in_editor),
         (editor, "edit_in_editor", edit_in_editor),

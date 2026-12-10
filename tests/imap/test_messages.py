@@ -12,8 +12,10 @@ from umail.imap.messages import (
     SortField,
     SortOrder,
     Status,
+    append_message,
     delete_messages,
     fetch_raw_message,
+    find_special_folder,
     find_trash_folder,
     get_messages,
     mark_answered,
@@ -820,3 +822,50 @@ def test_dates_combine_with_the_sender() -> None:
     )
 
     assert fake.calls[1] == ("SEARCH", "ALL", "FROM", '"x.com"', "SINCE", "01-Dec-2026")
+
+
+@final
+class AppendConn:
+    def __init__(self, status: str = "OK") -> None:
+        self.status = status
+        self.appended: builtins.list[tuple[str, str, object, bytes]] = []
+
+    def list(self) -> tuple[str, builtins.list[bytes]]:
+        return "OK", [b'(\\HasNoChildren \\DRAFTS) "/" "Rascunhos"']
+
+    def append(
+        self, mailbox: str, flags: str, date_time: object, message: bytes
+    ) -> tuple[str, builtins.list[bytes]]:
+        self.appended.append((mailbox, flags, date_time, message))
+        return self.status, [b"[OVERQUOTA] no room"]
+
+
+def test_find_special_folder_ignores_case() -> None:
+    conn = cast(imaplib.IMAP4, cast(object, AppendConn()))
+
+    found = find_special_folder(conn, "\\Drafts")
+
+    assert found is not None and found.name == "Rascunhos"
+
+
+def test_find_special_folder_returns_none_without_one() -> None:
+    conn = cast(imaplib.IMAP4, cast(object, AppendConn()))
+
+    assert find_special_folder(conn, "\\Junk") is None
+
+
+def test_append_quotes_the_folder_and_passes_the_flags() -> None:
+    fake = AppendConn()
+
+    append_message(
+        cast(imaplib.IMAP4, cast(object, fake)), "My Drafts", b"x", "(\\Draft)"
+    )
+
+    assert fake.appended == [('"My Drafts"', "(\\Draft)", None, b"x")]
+
+
+def test_append_refused_raises() -> None:
+    conn = cast(imaplib.IMAP4, cast(object, AppendConn(status="NO")))
+
+    with pytest.raises(ImapError, match="Drafts.*no room"):
+        append_message(conn, "Drafts", b"x", "(\\Draft)")

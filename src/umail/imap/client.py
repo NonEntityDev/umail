@@ -354,6 +354,11 @@ def _move_subscription(
             logger.warning("Could not %s %s", verb, shown)
 
 
+def shown_path(folder: Folder) -> str:
+    """The folder's name with ``/`` between levels."""
+    return _shown(folder.name, folder.delimiter or "/")
+
+
 def _shown(name: str, delimiter: str) -> str:
     return name.replace(delimiter, "/") if delimiter != "/" else name
 

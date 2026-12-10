@@ -15,6 +15,7 @@ from typing import cast
 
 from umail.imap.bodystructure import attachment_types, find_bodystructure
 from umail.imap.client import (
+    Folder,
     ImapError,
     NotFoundError,
     as_text,
@@ -257,6 +258,29 @@ def mark_answered(conn: imaplib.IMAP4, folder: str, uid: int) -> None:
     if typ != "OK":
         raise ImapError(f"Could not mark message {uid} as answered")
     logger.debug("Marked message %d as answered", uid)
+
+
+def find_special_folder(conn: imaplib.IMAP4, flag: str) -> Folder | None:
+    """The first folder the server marks with ``flag`` (e.g. ``\\Drafts``)."""
+    wanted = flag.lower()
+    for folder in list_folders(conn):
+        if wanted in (f.lower() for f in folder.flags):
+            return folder
+    return None
+
+
+def append_message(conn: imaplib.IMAP4, folder: str, data: bytes, flags: str) -> None:
+    """Store the message ``data`` in ``folder`` with ``flags``."""
+    mailbox = quote_mailbox(folder)
+    try:
+        # no date: the server stamps the time it received the message
+        typ, answer = conn.append(mailbox, flags, None, data)
+    except imaplib.IMAP4.error as e:
+        raise ImapError(f"Cannot save to {folder!r}: {e}") from e
+    if typ != "OK":
+        detail = as_text(answer[0]) if answer and answer[0] else "unknown error"
+        raise ImapError(f"Cannot save to {folder!r}: {detail}")
+    logger.debug("Saved a message to %r", folder)
 
 
 def find_all_folder(conn: imaplib.IMAP4) -> str:

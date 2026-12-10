@@ -1,5 +1,8 @@
 import imaplib
+from dataclasses import replace
+from email import policy
 from email.message import EmailMessage
+from email.parser import BytesParser
 from pathlib import Path
 from typing import cast, final
 
@@ -8,7 +11,7 @@ import pytest
 from tests.helpers import VALID, write_config
 from umail.compose.draft import Draft
 from umail.config import ServerConfig
-from umail.errors import ConfigurationError, Refused, SendFailed
+from umail.errors import ConfigurationError, NotFound, Refused, SendFailed
 from umail.imap import client, messages
 from umail.models import Identity, SendReceipt
 from umail.services.connection import Connections
@@ -50,6 +53,8 @@ class World:
         self.fetched: list[tuple[str, int]] = []
         self.sent: list[tuple[EmailMessage, list[str], str | None]] = []
         self.send_error: SendError | None = None
+        self.folders = [client.Folder("Drafts", "/", ("\\Drafts",))]
+        self.appended: list[tuple[str, bytes, str]] = []
 
 
 @pytest.fixture
@@ -73,7 +78,15 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
             raise state.send_error
         state.sent.append((message, list(recipients), password))
 
+    def list_folders(_c: imaplib.IMAP4) -> list[client.Folder]:
+        return state.folders
+
+    def append(_c: imaplib.IMAP4, folder: str, data: bytes, flags: str) -> None:
+        state.appended.append((folder, data, flags))
+
     monkeypatch.setattr(client, "connect", connect)
+    monkeypatch.setattr(messages, "list_folders", list_folders)
+    monkeypatch.setattr(messages, "append_message", append)
     monkeypatch.setattr(messages, "fetch_raw_message", fetch)
     monkeypatch.setattr(smtp_client, "send", send)
     return state
@@ -168,3 +181,39 @@ def test_a_failing_smtp_password_command_is_a_send_failure(
 
     with pytest.raises(SendFailed, match="Password command not found"):
         _ = outbox(tmp_path, config).send(DRAFT)
+
+
+def test_save_to_drafts_appends_the_built_message(
+    tmp_path: Path, world: World
+) -> None:
+    attached = tmp_path / "notes.txt"
+    _ = attached.write_text("numbers", encoding="utf-8")
+    draft = replace(DRAFT, attach=(attached,), in_reply_to="<orig@x.com>")
+
+    assert outbox(tmp_path).save_to_drafts(draft) == "Drafts"
+
+    folder, data, flags = world.appended[0]
+    saved = BytesParser(policy=policy.default).parsebytes(data)
+    assert (folder, flags) == ("Drafts", "(\\Draft \\Seen)")
+    assert saved["Subject"] == "Hi"
+    assert saved["Bcc"] == "eve@x.com"
+    assert saved["In-Reply-To"] == "<orig@x.com>"
+    assert [p.get_filename() for p in saved.iter_attachments()] == ["notes.txt"]
+    assert world.sent == []
+
+
+def test_save_to_drafts_shows_the_folder_with_slashes(
+    tmp_path: Path, world: World
+) -> None:
+    world.folders = [client.Folder("Mail.Drafts", ".", ("\\Drafts",))]
+
+    assert outbox(tmp_path).save_to_drafts(DRAFT) == "Mail/Drafts"
+
+
+def test_save_to_drafts_without_a_drafts_folder(tmp_path: Path, world: World) -> None:
+    world.folders = []
+
+    with pytest.raises(NotFound, match="No folder is marked as Drafts"):
+        _ = outbox(tmp_path).save_to_drafts(DRAFT)
+
+    assert world.appended == []

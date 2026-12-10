@@ -6,8 +6,8 @@ from umail.compose.draft import Draft
 from umail.compose.forward import build_forward
 from umail.compose.message import build_message, envelope_recipients
 from umail.compose.reply import build_reply
-from umail.errors import ConfigurationError, Refused, SendFailed
-from umail.imap import messages
+from umail.errors import ConfigurationError, NotFound, Refused, SendFailed
+from umail.imap import client, messages
 from umail.models import ForwardPreparation, Identity, SendReceipt
 from umail.services.connection import Connections
 from umail.services.translate import translated
@@ -71,3 +71,15 @@ class OutboxService:
         with translated():
             smtp_client.send(smtp, message, recipients, password)
         return SendReceipt(tuple(recipients))
+
+    def save_to_drafts(self, draft: Draft) -> str:
+        """Store ``draft`` in the server's Drafts folder; returns its name."""
+        with translated():
+            smtp = self._credentials.config().smtp
+        data = build_message(draft, smtp, keep_bcc=True).as_bytes()
+        with translated(), self._connections.open() as conn:
+            folder = messages.find_special_folder(conn, "\\Drafts")
+            if folder is None:
+                raise NotFound("No folder is marked as Drafts on this server")
+            messages.append_message(conn, folder.name, data, "(\\Draft \\Seen)")
+        return client.shown_path(folder)

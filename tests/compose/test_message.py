@@ -243,3 +243,14 @@ def test_threading_headers_are_omitted_otherwise() -> None:
 
     assert msg["In-Reply-To"] is None
     assert msg["References"] is None
+
+
+def test_keep_bcc_adds_the_header() -> None:
+    assert build_message(make_draft(), SENDER, keep_bcc=True)["Bcc"] == "dave@x.com"
+    assert build_message(make_draft(), SENDER)["Bcc"] is None
+
+
+def test_keep_bcc_without_hidden_recipients_adds_nothing() -> None:
+    msg = build_message(make_draft(bcc=[]), SENDER, keep_bcc=True)
+
+    assert msg["Bcc"] is None

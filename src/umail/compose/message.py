@@ -23,16 +23,21 @@ def markdown_to_html(markdown: str) -> str:
     return str(rendered)
 
 
-def build_message(draft: Draft, sender: ServerConfig) -> EmailMessage:
+def build_message(
+    draft: Draft, sender: ServerConfig, *, keep_bcc: bool = False
+) -> EmailMessage:
     """The message as sent: plain Markdown text and HTML, plus attachments.
 
     There is no ``Bcc`` header; use :func:`envelope_recipients` for delivery.
+    ``keep_bcc`` adds it, for a draft that is stored rather than sent.
     """
     msg = EmailMessage(policy=policy.SMTP)
     msg["From"] = formataddr((sender.name, sender.email))
     msg["To"] = ", ".join(draft.to)
     if draft.cc:
         msg["Cc"] = ", ".join(draft.cc)
+    if keep_bcc and draft.bcc:
+        msg["Bcc"] = ", ".join(draft.bcc)
     msg["Subject"] = draft.subject
     if draft.in_reply_to:
         msg["In-Reply-To"] = draft.in_reply_to
