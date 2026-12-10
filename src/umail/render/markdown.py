@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from email import policy
 from email.message import EmailMessage, Message
@@ -25,6 +25,8 @@ class Attachment:
     name: str
     mime_type: str
     size: int | None
+    content: bytes | None = field(default=None, repr=False, compare=False)
+    """The decoded bytes (``None`` if the part could not be decoded)."""
 
 
 @dataclass(frozen=True)
@@ -211,18 +213,20 @@ def _attachments(part: Message[str, str]) -> Iterator[Attachment]:
     filename = part.get_filename()
     if disposition == "attachment" or (disposition is None and filename):
         name = " ".join((filename or "").split()) or "(unnamed)"
-        yield Attachment(name, part.get_content_type(), _size(part))
+        content = _payload(part)
+        size = None if content is None else len(content)
+        yield Attachment(name, part.get_content_type(), size, content)
 
 
-def _size(part: Message[str, str]) -> int | None:
+def _payload(part: Message[str, str]) -> bytes | None:
     try:
         if part.is_multipart():  # message/rfc822
             inner = cast("list[Message[str, str]]", part.get_payload())
-            return len(inner[0].as_bytes()) if inner else None
+            return inner[0].as_bytes() if inner else None
         payload = part.get_payload(decode=True)
     except ValueError, KeyError, LookupError, UnicodeError:
         return None
-    return len(payload) if isinstance(payload, bytes) else None
+    return payload if isinstance(payload, bytes) else None
 
 
 def _attachment_line(attachment: Attachment) -> str:

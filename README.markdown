@@ -16,7 +16,8 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 | `umail email search` | List messages, newest first, unread by default ([section 4](#4-search-emails)). |
 | `umail email delete UID...` | Move messages to Trash, or `--hard` delete them ([section 5](#5-delete-emails)). |
 | `umail email read UID` | Open a message in `$EDITOR` and mark it as read ([section 6](#6-read-an-email)). |
-| `umail attachment list UID` | Show the name, size and type of a message's attachments ([section 8](#8-list-the-attachments-of-a-message)). |
+| `umail attachment list UID` | Show the name, size and type of a message's attachments ([section 8](#8-list-and-save-attachments)). |
+| `umail attachment save UID NAME TARGET` | Save one attachment to a file ([section 8](#8-list-and-save-attachments)). |
 | `umail email new` | Write a Markdown message in `$EDITOR` and send it ([section 7](#7-write-a-new-email)). |
 
 Global option: `-c/--config PATH` (before the command) uses another settings
@@ -31,6 +32,7 @@ umail folder list                  # which folders exist
 umail email search                 # what is unread; note the UIDs
 umail email read 123               # read it (Vim: :w ~/notes/ to keep a copy)
 umail attachment list 123          # which files does it carry
+umail attachment save 123 "Budget 2027.pdf" ~/Downloads   # keep one of them
 umail email delete 123             # move it to Trash, after confirming
 umail email new --to ana@x.com --subject "Hello"
 ```
@@ -436,20 +438,21 @@ Write the **message** here in Markdown.
 - The temporary file follows the same safety rules as `email read`: a private
   directory, removed when the editor closes (also on Ctrl-C, SIGHUP and SIGTERM).
 
-## 8. List the attachments of a message
+## 8. List and save attachments
 
 ```sh
 poetry run python -m umail attachment list 123
 poetry run python -m umail attachment list 123 --folder Work
 ```
 
-Shows a table without borders, in the order the attachments appear in the message:
+Shows a table without borders, in the order the attachments appear in the message.
+`#` is the attachment number:
 
 ```
-Name                Size  Type
-Budget 2027.pdf  19.5 KB  application/pdf
-photos.zip        2.9 MB  application/zip
-notes.txt            2 B  text/plain
+# Name                Size  Type
+1 Budget 2027.pdf  19.5 KB  application/pdf
+2 photos.zip        2.9 MB  application/zip
+3 notes.txt            2 B  text/plain
 ```
 
 - The UID is the one shown by `umail email search`; `--folder`/`-f` defaults to
@@ -463,6 +466,35 @@ notes.txt            2 B  text/plain
   listed, and an attached `.eml` counts as one attachment. A part without a name is
   shown as `(unnamed)`.
 - A message without attachments prints `Message 123 has no attachments.`
+
+### Save an attachment
+
+```sh
+umail attachment save 123 "Budget 2027.pdf" ~/Downloads          # keeps its name
+umail attachment save 123 "Budget 2027.pdf" ~/docs/budget.pdf    # chooses the name
+umail attachment save 123 photo.jpg ~/pics --folder Work
+umail attachment save 123 photo.jpg ~/pics/a.jpg --index 3       # equal names
+umail attachment save 123 notes.txt ~/notes.txt --force          # overwrite
+```
+
+`NAME` is written exactly as shown by `attachment list` (quote it if it has
+spaces). `TARGET` is either an existing directory, where the file is saved under
+the attachment's own name, or the path of the new file, whose directory must
+already exist (`~` is expanded).
+
+- If the message has no attachment with that name, the error lists the names it
+  does have.
+- If several attachments share a name, nothing is saved; choose one with
+  `--index N`, using the `#` number from `attachment list`.
+- An existing file is never overwritten unless you pass `--force`, and a symbolic
+  link at the target is never followed.
+- The file is created with mode `0600` (readable only by you); change it with
+  `chmod` if you need to share it.
+- Names come from the email, so they are not trusted: when saving into a
+  directory only the last part of a name such as `../../.bashrc` is used, and a
+  name with no usable file name (`..`) needs a full file path as target.
+- Like `list`, it downloads the message without marking it as read.
+- Saving is only the copy: `umail` never opens or runs the file.
 
 ## Logging
 

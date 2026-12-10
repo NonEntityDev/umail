@@ -36,13 +36,17 @@ def list_attachments(
         return
 
     table = Table(box=None, pad_edge=False, header_style="bold")
+    table.add_column("#", justify="right", style="dim")
     table.add_column("Name")
     table.add_column("Size", justify="right")
     table.add_column("Type")
-    for attachment in attachments:
+    for number, attachment in enumerate(attachments, start=1):
         size = "-" if attachment.size is None else markdown.format_size(attachment.size)
         table.add_row(
-            Text(attachment.name), size, Text(attachment.mime_type, style="dim")
+            str(number),
+            Text(attachment.name),
+            size,
+            Text(attachment.mime_type, style="dim"),
         )
     out.print(table)
 

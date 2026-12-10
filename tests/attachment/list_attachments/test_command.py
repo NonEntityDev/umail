@@ -82,10 +82,10 @@ def test_lists_name_size_and_type(
 
     assert code == 0
     lines = [line.split() for line in output.splitlines()]
-    assert lines[0] == ["Name", "Size", "Type"]
-    assert lines[1] == ["Budget", "2027.pdf", "19.5", "KB", "application/pdf"]
-    assert lines[2] == ["photos.zip", "2.9", "MB", "application/zip"]
-    assert lines[3] == ["tiny.txt", "2", "B", "text/plain"]
+    assert lines[0] == ["#", "Name", "Size", "Type"]
+    assert lines[1] == ["1", "Budget", "2027.pdf", "19.5", "KB", "application/pdf"]
+    assert lines[2] == ["2", "photos.zip", "2.9", "MB", "application/zip"]
+    assert lines[3] == ["3", "tiny.txt", "2", "B", "text/plain"]
 
 
 @pytest.mark.usefixtures("fetched")
