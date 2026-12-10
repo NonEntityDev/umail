@@ -12,6 +12,7 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 
 | Command | What it does |
 | --- | --- |
+| `umail version` | Print the installed version. |
 | `umail config init [path]` | Create the settings file ([section 1](#1-create-the-settings-file)). |
 | `umail folder list` | List the IMAP folders ([section 3](#3-list-create-rename-and-delete-folders)). |
 | `umail folder create PATH` | Create a folder and its missing parents ([section 3](#3-list-create-rename-and-delete-folders)). |
