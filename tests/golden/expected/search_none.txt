@@ -1,5 +1,7 @@
 exit: 0
 --- stdout ---
+Listing emails on INBOX with status unread...
+
 No messages found.
 
 --- stderr ---

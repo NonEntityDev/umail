@@ -1,11 +1,9 @@
 import imaplib
 from datetime import datetime
-from io import StringIO
 from pathlib import Path
 from typing import cast, final
 
 import pytest
-from rich.console import Console
 from typer.testing import CliRunner
 
 from tests.helpers import VALID, write_config
@@ -15,7 +13,6 @@ from umail.imap import client, messages
 from umail.imap.client import ImapError
 from umail.imap.messages import Message, Status
 from umail.models import MessageSummary
-from umail.views import messages as messages_view
 from umail.views.messages import format_message, row_style
 
 runner = CliRunner()
@@ -187,21 +184,19 @@ def test_row_style_is_green_for_unread_and_gray_for_read() -> None:
 
 
 @pytest.mark.usefixtures("recorder")
-def test_output_layout_has_no_blank_lines(tmp_path: Path) -> None:
+def test_output_is_a_table_of_uid_and_summary(tmp_path: Path) -> None:
     _, output = run(tmp_path)
 
-    assert output == (
-        "---\n"
-        "UID: 12\n"
-        "From: jane@example.com\n"
-        "Subject: Hello [world]\n"
-        "Received: 2026-12-09 17:30\n"
-        "---\n"
-        "UID: 13\n"
-        "From: bob@example.com\n"
-        "Subject: Second\n"
-        "Received: 2026-12-10 08:05\n"
-    )
+    lines = [line.rstrip() for line in output.splitlines()]
+    assert lines[0] == "Listing emails on INBOX with status unread..."
+    assert lines[1] == ""
+    assert lines[2].split() == ["UID", "Message"]
+    assert set(lines[3]) == {"─"}
+    assert lines[4].split(None, 1) == ["12", "Dec, 9th of 2026 - 05:30pm"]
+    assert lines[5].strip() == "Hello [world]"
+    assert lines[6].strip() == "jane@example.com"
+    assert lines[7] == ""
+    assert lines[8].split(None, 1) == ["13", "Dec, 10th of 2026 - 08:05am"]
 
 
 def test_attachments_line_is_below_received_and_only_when_there_are_some() -> None:
@@ -245,29 +240,3 @@ def test_format_message() -> None:
     assert format_message(message).plain == (
         "---\nUID: 5\nFrom: a@x.com\nSubject: Hi\nReceived: 2026-03-05 08:00"
     )
-
-
-@pytest.mark.usefixtures("recorder")
-def test_separator_is_always_gray_and_fields_follow_read_state(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    buffer = StringIO()
-    console = Console(
-        file=buffer, force_terminal=True, color_system="standard", width=100
-    )
-    monkeypatch.setattr(messages_view, "out", console)
-
-    run(tmp_path)
-
-    lines = buffer.getvalue().splitlines()
-    assert len(lines) == 10
-    green, gray = "\x1b[32m", "\x1b[90m"
-    for separator in (lines[0], lines[5]):
-        assert gray in separator
-        assert green not in separator
-    for field in lines[1:5]:  # first message is unread
-        assert green in field
-        assert gray not in field
-    for field in lines[6:10]:  # second message is read
-        assert gray in field
-        assert green not in field

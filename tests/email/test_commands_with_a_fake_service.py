@@ -73,7 +73,8 @@ def test_search_passes_the_options(tmp_path: Path, fake: FakeMessages) -> None:
     code, stdout, _ = invoke(tmp_path, "search", "-f", "Work", "-s", "all", "-n", "3")
 
     assert code == 0
-    assert "UID: 7" in stdout
+    assert stdout.startswith("Listing emails on Work with status all...\n")
+    assert "Dec, 10th of 2026 - 09:30am" in stdout
     assert fake.calls == ["search Work all 3"]
 
 

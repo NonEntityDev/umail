@@ -1,4 +1,10 @@
+from datetime import datetime
+from io import StringIO
+from typing import cast
+
 import pytest
+from rich.console import Console
+from rich.text import Text
 
 from tests.views.data import WHEN
 from umail.models import MessageDeletionPlan, MessageSummary, MoveResult
@@ -14,13 +20,21 @@ def test_no_messages(capsys: pytest.CaptureFixture[str]) -> None:
     assert capsys.readouterr().out == "No messages found.\n"
 
 
-def test_messages_are_shown_as_blocks(capsys: pytest.CaptureFixture[str]) -> None:
+def test_messages_are_shown_as_a_table(capsys: pytest.CaptureFixture[str]) -> None:
     view.show_messages((ONE, TWO))
 
-    assert capsys.readouterr().out == (
-        "---\nUID: 7\nFrom: a@x.com\nSubject: Hi\nReceived: 2026-12-10 09:30\n"
-        + "---\nUID: 8\nFrom: b@x.com\nSubject: Yo [b]\nReceived: 2026-12-10 09:30\n"
-    )
+    lines = [line.rstrip() for line in capsys.readouterr().out.splitlines()]
+    assert lines[0].split() == ["UID", "Message"]
+    assert set(lines[1]) == {"─"}
+    assert lines[2:] == [
+        "7     Dec, 10th of 2026 - 09:30am",
+        "      Hi",
+        "      a@x.com",
+        "",
+        "8     Dec, 10th of 2026 - 09:30am",
+        "      Yo [b]",
+        "      b@x.com",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -68,3 +82,90 @@ def test_aborted_goes_to_stderr(capsys: pytest.CaptureFixture[str]) -> None:
 
     captured = capsys.readouterr()
     assert (captured.out, captured.err) == ("", "Aborted. Nothing was changed.\n")
+
+
+def test_listing_announcement_prints_the_folder_literally(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    view.show_listing("Work/[bold]X[/]", "unread")
+
+    assert capsys.readouterr().out == (
+        "Listing emails on Work/[bold]X[/] with status unread...\n\n"
+    )
+
+
+def test_listing_announcement_highlights_the_folder_and_status_in_purple(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    buffer = StringIO()
+    console = Console(
+        file=buffer, force_terminal=True, color_system="standard", highlight=False
+    )
+    monkeypatch.setattr(view, "out", console)
+
+    view.show_listing("Work", "all")
+
+    assert buffer.getvalue() == (
+        "Listing emails on \x1b[35mWork\x1b[0m with status \x1b[35mall\x1b[0m...\n\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("when", "text"),
+    [
+        (datetime(2025, 12, 5, 9, 30), "Dec, 5th of 2025 - 09:30am"),
+        (datetime(2025, 1, 1, 0, 5), "Jan, 1st of 2025 - 12:05am"),
+        (datetime(2025, 2, 2, 12, 0), "Feb, 2nd of 2025 - 12:00pm"),
+        (datetime(2025, 3, 3, 13, 7), "Mar, 3rd of 2025 - 01:07pm"),
+        (datetime(2025, 4, 11, 23, 59), "Apr, 11th of 2025 - 11:59pm"),
+        (datetime(2025, 5, 12, 1, 0), "May, 12th of 2025 - 01:00am"),
+        (datetime(2025, 6, 13, 1, 0), "Jun, 13th of 2025 - 01:00am"),
+        (datetime(2025, 7, 21, 1, 0), "Jul, 21st of 2025 - 01:00am"),
+        (datetime(2025, 8, 22, 1, 0), "Aug, 22nd of 2025 - 01:00am"),
+        (datetime(2025, 9, 23, 1, 0), "Sep, 23rd of 2025 - 01:00am"),
+        (datetime(2025, 10, 30, 1, 0), "Oct, 30th of 2025 - 01:00am"),
+    ],
+)
+def test_received_format(when: datetime, text: str) -> None:
+    assert view.format_received(when) == text
+
+
+def colours(text: Text) -> list[tuple[str, str]]:
+    """(line, style) of each line of a summary."""
+    return [(text.plain[span.start : span.end], str(span.style)) for span in text.spans]
+
+
+def test_unread_summary_uses_a_colour_per_line() -> None:
+    summary = view.render_summary(TWO)
+
+    assert colours(summary) == [
+        ("Dec, 10th of 2026 - 09:30am", "yellow"),
+        ("Yo [b]", "green"),
+        ("b@x.com", "dark_orange"),
+    ]
+
+
+def test_read_summary_is_all_gray() -> None:
+    summary = view.render_summary(ONE)
+
+    assert {style for _, style in colours(summary)} == {"bright_black"}
+
+
+def test_attachments_are_a_fourth_gray_line() -> None:
+    message = MessageSummary(9, WHEN, "S", "a@x.com", True, (("application/pdf", 2),))
+
+    summary = view.render_summary(message)
+
+    assert summary.plain.splitlines()[-1] == "Attachments: 2 application/pdf"
+    assert colours(summary)[-1][1] == "bright_black"
+
+
+def test_uid_is_white_when_unread_and_gray_when_read() -> None:
+    table = view.render_messages((ONE, TWO))
+
+    styles = [str(cast(Text, cell).style) for cell in table.columns[0].cells]
+    assert styles == ["bright_black", "bright_white"]
+
+
+def test_header_is_cyan() -> None:
+    assert str(view.render_messages(()).header_style) == "bold cyan"

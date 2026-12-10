@@ -36,6 +36,7 @@ def search(
     Unread messages are shown in green and read messages in gray.
     """
     services = cast(AppContext, ctx.obj).services()
+    view.show_listing(folder, status.value)
     view.show_messages(services.messages.search(folder, status, limit))
 
 

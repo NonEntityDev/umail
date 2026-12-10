@@ -1,7 +1,10 @@
 """How messages and what happens to them are shown."""
 
 from collections.abc import Sequence
+from datetime import datetime
 
+from rich import box
+from rich.table import Table
 from rich.text import Text
 
 from umail.infra.console import err, out
@@ -44,12 +47,98 @@ def format_message(message: MessageSummary) -> Text:
     )
 
 
+UID_STYLE = "bright_white"
+DATE_STYLE = "yellow"
+SUBJECT_STYLE = "green"
+SENDER_STYLE = "dark_orange"
+READ_ROW_STYLE = "bright_black"
+HIGHLIGHT_STYLE = "purple"
+
+_MONTHS = (
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+)
+
+
+def _ordinal(day: int) -> str:
+    if 11 <= day % 100 <= 13:
+        return f"{day}th"
+    return f"{day}{({1: 'st', 2: 'nd', 3: 'rd'}).get(day % 10, 'th')}"
+
+
+def format_received(received: datetime) -> str:
+    """``Dec, 5th of 2025 - 09:30am`` (English, whatever the locale)."""
+    hour = received.hour % 12 or 12
+    meridiem = "am" if received.hour < 12 else "pm"
+    return (
+        f"{_MONTHS[received.month - 1]}, {_ordinal(received.day)} of {received.year}"
+        + f" - {hour:02d}:{received.minute:02d}{meridiem}"
+    )
+
+
+def render_summary(message: MessageSummary) -> Text:
+    """Date, subject and sender, one per line (plus attachments when there are)."""
+    lines = [
+        (format_received(message.received), DATE_STYLE),
+        (message.subject, SUBJECT_STYLE),
+        (message.sender, SENDER_STYLE),
+    ]
+    if message.attachments:
+        listed = ", ".join(f"{count} {mime}" for mime, count in message.attachments)
+        lines.append((f"Attachments: {listed}", READ_ROW_STYLE))
+    text = Text()
+    for number, (line, style) in enumerate(lines):
+        if number:
+            text.append("\n")
+        text.append(line, style=style if message.unread else READ_ROW_STYLE)
+    return text
+
+
+def render_messages(messages: Sequence[MessageSummary]) -> Table:
+    """A table: the UID, then a summary of each message."""
+    table = Table(
+        "UID",
+        "Message",
+        box=box.SIMPLE_HEAD,
+        show_edge=False,
+        pad_edge=False,
+        header_style="bold cyan",
+        leading=1,
+    )
+    for message in messages:
+        uid_style = UID_STYLE if message.unread else READ_ROW_STYLE
+        table.add_row(Text(str(message.uid), style=uid_style), render_summary(message))
+    return table
+
+
+def show_listing(folder: str, status: str) -> None:
+    """Announce what is about to be listed."""
+    text = Text.assemble(
+        "Listing emails on ",
+        (folder, HIGHLIGHT_STYLE),
+        " with status ",
+        (status, HIGHLIGHT_STYLE),
+        "...",
+    )
+    out.print(text, soft_wrap=True)
+    out.print()
+
+
 def show_messages(messages: Sequence[MessageSummary]) -> None:
     if not messages:
         out.print("No messages found.")
         return
-    for message in messages:
-        out.print(format_message(message), soft_wrap=True)
+    out.print(render_messages(messages))
 
 
 def show_deletion_plan(plan: MessageDeletionPlan) -> None:
