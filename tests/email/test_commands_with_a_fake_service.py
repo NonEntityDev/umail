@@ -109,7 +109,7 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> FakeMessages:
     service = FakeMessages()
     services = cast(Services, cast(object, SimpleNamespace(messages=service)))
 
-    def build(_path: Path) -> Services:
+    def build(_path: Path, _mailbox: str | None = None) -> Services:
         return services
 
     monkeypatch.setattr(container, "build_services", build)

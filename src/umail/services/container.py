@@ -23,9 +23,9 @@ class Services:
     outbox: OutboxService
 
 
-def build_services(config_path: Path) -> Services:
+def build_services(config_path: Path, mailbox: str | None = None) -> Services:
     """Build the services; does not read the configuration."""
-    credentials = Credentials(config_path)
+    credentials = Credentials(config_path, mailbox)
     connections = Connections(credentials)
     return Services(
         credentials,

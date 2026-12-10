@@ -71,7 +71,7 @@ def log(monkeypatch: pytest.MonkeyPatch) -> Log:
         ),
     )
 
-    def build(_path: Path) -> Services:
+    def build(_path: Path, _mailbox: str | None = None) -> Services:
         return services
 
     def open_in_editor(_data: bytes, filename: str) -> None:
@@ -135,7 +135,7 @@ def test_save_to_a_missing_directory_is_the_error_line(
 def test_save_service_errors_are_the_error_line(
     tmp_path: Path, log: Log, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def build(_path: Path) -> Services:
+    def build(_path: Path, _mailbox: str | None = None) -> Services:
         fake = FakeAttachments(log)
         fake.error = NotFound("No attachment named a.txt in message 4. It has: b")
         return cast(Services, cast(object, SimpleNamespace(attachments=fake)))

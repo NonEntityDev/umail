@@ -1,0 +1,4 @@
+exit: 1
+--- stdout ---
+--- stderr ---
+Error: Unknown mailbox 'home'. The configuration has: mailbox, work

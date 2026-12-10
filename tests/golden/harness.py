@@ -121,7 +121,9 @@ def install(monkeypatch: pytest.MonkeyPatch, world: World) -> None:
     """Replace the lower-layer functions with fakes backed by ``world``."""
     conn = cast(imaplib.IMAP4, cast(object, FakeConn()))
 
-    def connect(_config: ServerConfig, _password: str) -> imaplib.IMAP4:
+    def connect(config: ServerConfig, _password: str) -> imaplib.IMAP4:
+        if config.host != "imap.example.com":  # another mailbox than the usual one
+            world.log.append(f"connect {config.host}")
         if world.connect_error:
             raise world.connect_error
         return conn
@@ -358,6 +360,10 @@ def run_scenario(
 
         time.tzset()
     text = VALID
+    if config == "two-mailboxes":
+        text = VALID + VALID.replace("mailbox:", "work:", 1).replace(
+            "imap.example.com", "imap.work.test"
+        )
     if config == "bad-password-command":
         text = VALID.replace("echo secret", "/nonexistent/command")
     path = write_config(tmp_path, text)

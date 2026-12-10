@@ -65,7 +65,7 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> FakeFolders:
     folders = FakeFolders()
     services = cast(Services, cast(object, SimpleNamespace(folders=folders)))
 
-    def build(_path: Path) -> Services:
+    def build(_path: Path, _mailbox: str | None = None) -> Services:
         return services
 
     monkeypatch.setattr(container, "build_services", build)

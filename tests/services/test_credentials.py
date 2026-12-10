@@ -59,3 +59,17 @@ def test_failing_password_command_is_a_configuration_error(tmp_path: Path) -> No
 
     with pytest.raises(ConfigurationError, match="Password command not found"):
         _ = Credentials(config).imap_password()
+
+
+def test_passwords_are_those_of_the_chosen_mailbox(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runs = count_runs(monkeypatch)
+    work = VALID.replace("mailbox:", "work:", 1).replace(
+        "username: andre\n", "username: boss\n"
+    )
+    path = write_config(tmp_path, VALID + work)
+
+    assert Credentials(path, "work").imap_password() == "pw-boss"
+    assert Credentials(path).imap_password() == "pw-andre"
+    assert runs == ["boss", "andre"]

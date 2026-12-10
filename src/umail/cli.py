@@ -32,10 +32,19 @@ def main(
             show_default=str(DEFAULT_CONFIG_PATH),
         ),
     ] = DEFAULT_CONFIG_PATH,
+    mailbox: Annotated[
+        str | None,
+        typer.Option(
+            "--mailbox",
+            "-m",
+            help="Mailbox of the configuration file to use.",
+            show_default="the first one",
+        ),
+    ] = None,
 ) -> None:
     """Read, reply and forward emails from IMAP accounts."""
     logger.debug("Using configuration file %s", config_path)
-    ctx.obj = AppContext(config_path=config_path)
+    ctx.obj = AppContext(config_path=config_path, mailbox=mailbox)
 
 
 @app.command()

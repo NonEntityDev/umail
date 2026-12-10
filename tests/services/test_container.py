@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from tests.helpers import VALID, write_config
 from umail.context import AppContext
 from umail.services.container import build_services
 
@@ -16,3 +17,11 @@ def test_app_context_builds_services_for_its_config(tmp_path: Path) -> None:
     services = AppContext(path).services()
 
     assert services.credentials.config_path == path
+
+
+def test_app_context_passes_the_mailbox_on(tmp_path: Path) -> None:
+    path = write_config(tmp_path, VALID + VALID.replace("mailbox:", "work:", 1))
+
+    services = AppContext(path, "work").services()
+
+    assert services.credentials.config().mailbox == "work"

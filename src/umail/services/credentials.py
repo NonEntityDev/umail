@@ -17,8 +17,9 @@ from umail.errors import ConfigurationError
 class Credentials:
     """Loads the configuration on first use and runs each password command once."""
 
-    def __init__(self, config_path: Path) -> None:
+    def __init__(self, config_path: Path, mailbox: str | None = None) -> None:
         self.config_path = config_path
+        self.mailbox = mailbox
         self._config: Config | None = None
         self._imap_password: str | None = None
         self._smtp_password: str | None = None
@@ -26,7 +27,7 @@ class Credentials:
     def config(self) -> Config:
         if self._config is None:
             try:
-                self._config = load_config(self.config_path)
+                self._config = load_config(self.config_path, self.mailbox)
             except ConfigError as e:
                 raise ConfigurationError(str(e)) from e
         return self._config

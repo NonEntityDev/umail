@@ -251,6 +251,17 @@ SCENARIOS = [
     ),
     # email list
     Scenario("search_default", ("email", "list")),
+    Scenario("mailbox_default", ("email", "list"), config="two-mailboxes"),
+    Scenario(
+        "mailbox_by_name",
+        ("--mailbox", "work", "email", "list"),
+        config="two-mailboxes",
+    ),
+    Scenario(
+        "mailbox_short_option_unknown",
+        ("-m", "home", "folder", "list"),
+        config="two-mailboxes",
+    ),
     Scenario("list_output_uid", ("email", "list", "--output", "uid")),
     Scenario(
         "search_all_limited", ("email", "list", "--status", "all", "--limit", "2")
