@@ -1,5 +1,7 @@
+import re
 from pathlib import Path
 
+_ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 _RULE_CHARACTERS = set("─━│┃┌┐└┘├┤┬┴┼═ ")
 
 VALID = """\
@@ -36,5 +38,5 @@ def content(text: str) -> list[str]:
     or border characters are dropped. Assert on this, not on columns, padding,
     borders or spacing.
     """
-    lines = [" ".join(line.split()) for line in text.splitlines()]
+    lines = [" ".join(line.split()) for line in _ANSI.sub("", text).splitlines()]
     return [line for line in lines if line and not set(line) <= _RULE_CHARACTERS]
