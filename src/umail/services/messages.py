@@ -24,20 +24,33 @@ __all__ = ["MessageService", "SortField", "SortOrder", "Status"]
 
 
 def _summaries(
-    conn: imaplib.IMAP4, folder: str, found: Sequence[Message]
+    conn: imaplib.IMAP4,
+    folder: str,
+    found: Sequence[Message],
+    *,
+    with_locations: bool = True,
 ) -> tuple[MessageSummary, ...]:
     """Summaries of ``found``, each with the real folders it is in.
+
+    With ``with_locations`` false the folders are not looked up (that takes extra
+    IMAP requests) and the summaries do not say where the messages are.
 
     In a real folder, that is the folder itself. In a view such as All Mail, the
     folders are looked up by Message-ID (see :mod:`umail.imap.locate`).
     """
     if not found:
         return ()
-    located = locate.locate_messages(conn, folder, [m.uid for m in found])
+    located = (
+        locate.locate_messages(conn, folder, [m.uid for m in found])
+        if with_locations
+        else None
+    )
     summaries: list[MessageSummary] = []
     for message in found:
-        places: tuple[MessageLocation, ...]
-        if located is None:
+        places: tuple[MessageLocation, ...] | None
+        if not with_locations:
+            places = None
+        elif located is None:
             places = (MessageLocation(folder),)
         else:
             places = tuple(
@@ -75,12 +88,15 @@ class MessageService:
         order: SortOrder = SortOrder.DESC,
         after: date | None = None,
         before: date | None = None,
+        *,
+        with_locations: bool = True,
     ) -> tuple[MessageSummary, ...]:
         """Messages of ``folder`` with the given status, sorted (newest first by
         default); ``limit`` keeps the first that many of the sorted messages.
 
         ``after`` (inclusive) and ``before`` (exclusive) keep the messages received
-        in that range of days; they apply before sorting and limiting.
+        in that range of days; they apply before sorting and limiting. Without
+        ``with_locations`` the folders of the messages are not looked up.
         """
         with translated(), self._connections.open() as conn:
             found = messages.search_messages(
@@ -93,7 +109,7 @@ class MessageService:
                 after=after,
                 before=before,
             )
-            return _summaries(conn, folder, found)
+            return _summaries(conn, folder, found, with_locations=with_locations)
 
     def prepare_search(self, term: str, folder: str | None) -> SearchPlan:
         """Understand ``term`` and decide where to search.
@@ -118,11 +134,14 @@ class MessageService:
         after: date | None = None,
         before: date | None = None,
         progress: Callable[[int, int], None] | None = None,
+        *,
+        with_locations: bool = True,
     ) -> tuple[MessageSummary, ...]:
         """The messages of the planned folder that match the planned term.
 
         Sorted like :meth:`list`, with the same ``limit`` and date range.
-        ``progress(done, total)`` is called as the messages are looked at.
+        ``progress(done, total)`` is called as the messages are looked at. Without
+        ``with_locations`` the folders of the messages are not looked up.
         """
         with translated(), self._connections.open() as conn:
             found = content_search.search_content(
@@ -136,7 +155,7 @@ class MessageService:
                 before=before,
                 progress=progress,
             )
-            return _summaries(conn, plan.folder, found)
+            return _summaries(conn, plan.folder, found, with_locations=with_locations)
 
     def plan_deletion(
         self, folder: str, uids: Sequence[int], *, hard: bool

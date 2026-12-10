@@ -63,7 +63,14 @@ def search_emails(
         view.show_searching(plan.folder, plan.term, limit, start, end)
     with view.searching() as progress:
         found = services.messages.search(
-            plan, limit, sort_by, order, start, end, progress
+            plan,
+            limit,
+            sort_by,
+            order,
+            start,
+            end,
+            progress,
+            with_locations=output is Output.SUMMARY,
         )
     if output is Output.UID:
         view.show_uids(found)

@@ -438,3 +438,24 @@ def test_nothing_found_means_nothing_to_locate(
 
     assert service.list("All Mail", Status.ALL, None) == ()
     assert world.log == []
+
+
+def test_list_without_locations_does_not_look_them_up(
+    service: MessageService, world: World
+) -> None:
+    result = service.list("All Mail", Status.ALL, 5, with_locations=False)
+
+    assert [m.uid for m in result] == [1, 2]
+    assert [m.locations for m in result] == [None, None]
+    assert world.log == ["search All Mail all 5 date desc"]  # no "locate" request
+
+
+def test_search_without_locations_does_not_look_them_up(
+    service: MessageService, world: World
+) -> None:
+    plan = service.prepare_search("x", "All Mail")
+
+    result = service.search(plan, None, with_locations=False)
+
+    assert [m.locations for m in result] == [None, None]
+    assert not any(line.startswith("locate") for line in world.log)

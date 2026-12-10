@@ -46,11 +46,14 @@ class FakeMessages:
         order: SortOrder,
         after: date | None,
         before: date | None,
+        *,
+        with_locations: bool = True,
     ) -> tuple[MessageSummary, ...]:
         self.calls.append(
             f"list {folder} {status.value} {limit} {sort_by.value} {order.value}"
             + ("" if after is None else f" after={after}")
             + ("" if before is None else f" before={before}")
+            + ("" if with_locations else " no-locations")
         )
         return self.listed
 
@@ -69,12 +72,15 @@ class FakeMessages:
         after: date | None,
         before: date | None,
         progress: Callable[[int, int], None] | None,
+        *,
+        with_locations: bool = True,
     ) -> tuple[MessageSummary, ...]:
         self.calls.append(
             f"search {plan.folder} {plan.term!r} {limit} {sort_by.value} "
             + order.value
             + ("" if after is None else f" after={after}")
             + ("" if before is None else f" before={before}")
+            + ("" if with_locations else " no-locations")
         )
         if progress is not None:
             progress(1, 1)
@@ -354,7 +360,7 @@ def test_list_output_uid_prints_only_the_uids(
     code, stdout, stderr = invoke(tmp_path, "list", "--output", "uid")
 
     assert (code, stdout, stderr) == (0, "7\n", "")  # exact: it is meant to be piped
-    assert fake.calls == ["list INBOX unread None date desc"]
+    assert fake.calls == ["list INBOX unread None date desc no-locations"]
 
 
 def test_search_output_uid_prints_only_the_uids(
@@ -365,6 +371,7 @@ def test_search_output_uid_prints_only_the_uids(
     code, stdout, stderr = invoke(tmp_path, "search", "x", "--output", "uid")
 
     assert (code, stdout, stderr) == (0, "7\n8\n", "")
+    assert fake.calls[-1] == "search All Mail 'x' None date desc no-locations"
 
 
 @pytest.mark.parametrize("command", [("list",), ("search", "x")])

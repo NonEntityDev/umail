@@ -46,7 +46,16 @@ def list_emails(
     start, end = date_range(after, before)
     if output is Output.SUMMARY:
         view.show_listing(folder, status.value, limit, start, end)
-    found = services.messages.list(folder, status, limit, sort_by, order, start, end)
+    found = services.messages.list(
+        folder,
+        status,
+        limit,
+        sort_by,
+        order,
+        start,
+        end,
+        with_locations=output is Output.SUMMARY,
+    )
     if output is Output.UID:
         view.show_uids(found)
     else:
