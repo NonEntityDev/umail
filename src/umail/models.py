@@ -73,6 +73,8 @@ class MessageSummary:
     locations: tuple[MessageLocation, ...] | None = None
     """The folders the message is stored in, which may be none that could be
     found; ``None`` if that was not looked into."""
+    unsubscribable: bool = False
+    """Whether it has a ``List-Unsubscribe`` header."""
 
 
 @dataclass(frozen=True)

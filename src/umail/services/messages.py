@@ -65,6 +65,7 @@ def _summaries(
                 message.unread,
                 tuple(message.attachments),
                 places,
+                message.unsubscribable,
             )
         )
     return tuple(summaries)
