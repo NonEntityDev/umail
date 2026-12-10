@@ -1,5 +1,6 @@
 exit: 1
 --- stdout ---
+Using mailbox mailbox.
 Deleting emails from INBOX...
 --- stderr ---
 Error: No message with UID 999 in folder 'INBOX'

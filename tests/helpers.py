@@ -1,5 +1,6 @@
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 _RULE_CHARACTERS = set("─━│┃┌┐└┘├┤┬┴┼═ ")
@@ -23,6 +24,12 @@ mailbox:
     name: Andre Silva
     email: andre@example.com
 """
+
+
+def fake_credentials(mailbox: str = "work") -> object:
+    """What a command asks the credentials for: the mailbox it is working on."""
+    config = SimpleNamespace(mailbox=mailbox)
+    return SimpleNamespace(config=lambda: config)
 
 
 def write_config(tmp_path: Path, content: str, mode: int = 0o600) -> Path:

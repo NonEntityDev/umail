@@ -1,5 +1,6 @@
 exit: 0
 --- stdout ---
+Using mailbox mailbox.
 Folders to delete, deepest first:
 Work/Clients/Acme (2 messages)
 Work/Clients (0 messages)

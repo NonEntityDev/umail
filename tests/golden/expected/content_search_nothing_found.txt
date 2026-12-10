@@ -1,5 +1,6 @@
 exit: 0
 --- stdout ---
+Using mailbox mailbox.
 Searching emails on All Mail for "zzz"...
 No messages found.
 --- stderr ---

@@ -1,5 +1,6 @@
 exit: 0
 --- stdout ---
+Using mailbox mailbox.
 Searching emails on All Mail for "netflix"...
 UID Message
 103 Dec, 10th of 2026 - 09:30am

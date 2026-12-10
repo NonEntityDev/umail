@@ -18,6 +18,7 @@ from umail.email.options import (
 )
 from umail.services.messages import SortField, SortOrder
 from umail.views import messages as view
+from umail.views.mailbox import show_mailbox
 
 
 @handled
@@ -59,6 +60,7 @@ def search_emails(
     services = cast(AppContext, ctx.obj).services()
     start, end = date_range(after, before)
     plan = services.messages.prepare_search(term, folder)
+    show_mailbox(services.credentials.config().mailbox, to_stderr=output is Output.UID)
     if output is Output.SUMMARY:
         view.show_searching(plan.folder, plan.term, limit, start, end)
     with view.searching() as progress:

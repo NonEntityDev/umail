@@ -1,5 +1,6 @@
 exit: 1
 --- stdout ---
+Using mailbox mailbox.
 --- stderr ---
 Error: Folder Work has subfolders: Work/Clients; use --recursive to delete them too
 --- lower layers ---

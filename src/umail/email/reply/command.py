@@ -10,6 +10,7 @@ from umail.context import AppContext
 from umail.email.compose_flow import compose_and_send, with_options
 from umail.errors import MailboxError
 from umail.views import compose as view
+from umail.views.mailbox import show_mailbox
 
 
 @handled
@@ -59,6 +60,7 @@ def reply(
     successful send the original is marked as answered and read.
     """
     services = cast(AppContext, ctx.obj).services()
+    show_mailbox(services.credentials.config().mailbox)
     base = services.outbox.prepare_reply(
         folder, uid, reply_all=reply_all, quote=not no_quote
     )

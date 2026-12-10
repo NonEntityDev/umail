@@ -4,5 +4,6 @@ exit: 0
 102
 101
 --- stderr ---
+Using mailbox mailbox.
 --- lower layers ---
 search_content All Mail field=any value='netflix' limit=None sort=date desc

@@ -1,5 +1,6 @@
 exit: 0
 --- stdout ---
+Using mailbox mailbox.
 Created folder Archive
 Created folder Archive/2026
 Renamed folder Work/Clients to Archive/2026/Clients (with 2 subfolders).

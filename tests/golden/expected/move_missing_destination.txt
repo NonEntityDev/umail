@@ -1,5 +1,6 @@
 exit: 1
 --- stdout ---
+Using mailbox mailbox.
 --- stderr ---
 Error: Folder Nope does not exist; create it with `umail folder create Nope`
 --- lower layers ---

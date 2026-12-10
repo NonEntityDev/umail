@@ -1,5 +1,6 @@
 exit: 0
 --- stdout ---
+Using mailbox mailbox.
 Folder: Old
 Messages: 42
 These messages will be deleted permanently (they do not go to Trash).

@@ -1,5 +1,6 @@
 exit: 0
 --- stdout ---
+Using mailbox mailbox.
 Nothing to send: the message was not changed.
 --- stderr ---
 --- lower layers ---

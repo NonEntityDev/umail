@@ -9,6 +9,7 @@ from umail.boundary import handled
 from umail.compose.draft import Draft
 from umail.context import AppContext
 from umail.email.compose_flow import compose_and_send, with_options
+from umail.views.mailbox import show_mailbox
 
 _BLANK = Draft(to=(), cc=(), bcc=(), subject="", attach=(), body="")
 
@@ -45,7 +46,9 @@ def new(
     initial = with_options(
         _BLANK, to=to, cc=cc, bcc=bcc, subject=subject, attach=attach
     )
-    compose_and_send(cast(AppContext, ctx.obj).services(), initial)
+    services = cast(AppContext, ctx.obj).services()
+    show_mailbox(services.credentials.config().mailbox)
+    compose_and_send(services, initial)
 
 
 def register(app: typer.Typer) -> None:

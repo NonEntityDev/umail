@@ -1,5 +1,6 @@
 exit: 0
 --- stdout ---
+Using mailbox mailbox.
 Marked message 103 as read.
 --- stderr ---
 --- lower layers ---

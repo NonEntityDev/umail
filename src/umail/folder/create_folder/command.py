@@ -7,6 +7,7 @@ import typer
 from umail.boundary import handled
 from umail.context import AppContext
 from umail.views import folders as view
+from umail.views.mailbox import show_mailbox
 
 
 @handled
@@ -25,6 +26,7 @@ def create_folder(
     accents and spaces are fine. Nothing is created if the folder already exists.
     """
     services = cast(AppContext, ctx.obj).services()
+    show_mailbox(services.credentials.config().mailbox)
     view.show_created(services.folders.create(path))
 
 

@@ -7,6 +7,7 @@ import typer
 from umail.boundary import handled
 from umail.context import AppContext
 from umail.views import messages as view
+from umail.views.mailbox import show_mailbox
 
 
 @handled
@@ -33,7 +34,9 @@ def move(
     `umail folder create`) or if any UID does not exist. The messages get new
     UIDs in the destination.
     """
-    service = cast(AppContext, ctx.obj).services().messages
+    services = cast(AppContext, ctx.obj).services()
+    show_mailbox(services.credentials.config().mailbox)
+    service = services.messages
     view.show_moved(service.move(folder, uids, destination))
 
 

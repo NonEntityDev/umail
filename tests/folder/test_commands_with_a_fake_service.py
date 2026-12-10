@@ -8,7 +8,7 @@ from typing import cast, final
 import pytest
 from typer.testing import CliRunner
 
-from tests.helpers import VALID, write_config
+from tests.helpers import VALID, content, fake_credentials, write_config
 from umail.cli import app
 from umail.errors import NotFound, PartialFailure
 from umail.models import (
@@ -63,7 +63,10 @@ class FakeFolders:
 @pytest.fixture
 def fake(monkeypatch: pytest.MonkeyPatch) -> FakeFolders:
     folders = FakeFolders()
-    services = cast(Services, cast(object, SimpleNamespace(folders=folders)))
+    services = cast(
+        Services,
+        cast(object, SimpleNamespace(folders=folders, credentials=fake_credentials())),
+    )
 
     def build(_path: Path, _mailbox: str | None = None) -> Services:
         return services
@@ -89,7 +92,8 @@ def test_list(tmp_path: Path, fake: FakeFolders) -> None:
 def test_create(tmp_path: Path, fake: FakeFolders) -> None:
     code, stdout, _ = invoke(tmp_path, "folder", "create", "A/B")
 
-    assert (code, stdout) == (0, "Created folder A/B\n")
+    assert code == 0
+    assert content(stdout) == ["Using mailbox work.", "Created folder A/B"]
     assert fake.calls == ["create A/B"]
 
 
@@ -145,7 +149,11 @@ def test_partial_failure_shows_what_was_deleted_then_the_error(
 def test_rename(tmp_path: Path, fake: FakeFolders) -> None:
     code, stdout, _ = invoke(tmp_path, "folder", "rename", "Work/A", "Archive/A")
 
-    assert (code, stdout) == (0, "Renamed folder Work/A to Archive/A.\n")
+    assert code == 0
+    assert content(stdout) == [
+        "Using mailbox work.",
+        "Renamed folder Work/A to Archive/A.",
+    ]
     assert fake.calls == ["rename Work/A Archive/A"]
 
 
@@ -154,5 +162,5 @@ def test_rename_errors_are_the_error_line(tmp_path: Path, fake: FakeFolders) -> 
 
     code, stdout, stderr = invoke(tmp_path, "folder", "rename", "Nope", "X")
 
-    assert (code, stdout) == (1, "")
+    assert (code, content(stdout)) == (1, ["Using mailbox work."])
     assert stderr == "Error: Folder Nope does not exist\n"

@@ -12,6 +12,7 @@ from umail.errors import InvalidInput, MailboxError
 from umail.infra import editor
 from umail.render import markdown
 from umail.views import messages as view
+from umail.views.mailbox import show_mailbox
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +55,7 @@ def read(
     read only if the editor exits successfully.
     """
     services = cast(AppContext, ctx.obj).services()
+    show_mailbox(services.credentials.config().mailbox)
 
     # No connection is open while the editor is, so a long reading session
     # cannot outlive the server's idle timeout.

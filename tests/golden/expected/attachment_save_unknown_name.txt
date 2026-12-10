@@ -1,5 +1,6 @@
 exit: 1
 --- stdout ---
+Using mailbox mailbox.
 --- stderr ---
 Error: No attachment named nope.pdf in message 103. It has: Budget 2027.pdf, photos.zip
 --- lower layers ---

@@ -249,6 +249,7 @@ def test_output_is_a_table_of_uid_and_summary(tmp_path: Path) -> None:
     _, output = run(tmp_path)
 
     assert content(output) == [
+        "Using mailbox mailbox.",
         "Listing emails on INBOX with status unread...",
         "UID Message",
         "12 Dec, 9th of 2026 - 05:30pm",

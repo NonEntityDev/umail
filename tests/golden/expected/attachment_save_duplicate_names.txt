@@ -1,5 +1,6 @@
 exit: 1
 --- stdout ---
+Using mailbox mailbox.
 --- stderr ---
 Error: 2 attachments are named a.txt (numbers 1, 3); choose one with --index
 --- lower layers ---

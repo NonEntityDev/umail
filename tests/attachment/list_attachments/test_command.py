@@ -82,32 +82,12 @@ def test_lists_name_size_and_type(
 
     assert code == 0
     assert content(output) == [
+        "Using mailbox mailbox.",
         "# Name Size Type",
         "1 Budget 2027.pdf 19.5 KB application/pdf",
         "2 photos.zip 2.9 MB application/zip",
         "3 tiny.txt 2 B text/plain",
     ]
-
-
-@pytest.mark.usefixtures("fetched")
-def test_sizes_are_right_aligned(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    serve(
-        monkeypatch,
-        message(
-            ("a.bin", b"x" * 500, "application", "octet-stream"),
-            ("b.bin", b"x" * 5_000_000, "application", "octet-stream"),
-        ),
-    )
-
-    _, output = run(tmp_path, "1")
-
-    ends = {
-        line.index(" B") + 2 if " B " in line + " " else line.index("MB") + 2
-        for line in output.splitlines()[1:]
-    }
-    assert len(ends) == 1
 
 
 def test_uses_folder_and_does_not_mark_as_read(

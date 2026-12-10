@@ -1,5 +1,6 @@
 exit: 0
 --- stdout ---
+Using mailbox mailbox.
 Folder: Empty
 Messages: 0
 The folder is empty.

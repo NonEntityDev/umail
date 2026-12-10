@@ -1,5 +1,6 @@
 exit: 1
 --- stdout ---
+Using mailbox mailbox.
 --- stderr ---
 Error: Cannot create Receipts: invalid mailbox name
 --- lower layers ---

@@ -1,5 +1,6 @@
 exit: 1
 --- stdout ---
+Using mailbox mailbox.
 --- stderr ---
 Error: vim exited with status 1. Message 103 was not marked as read.
 --- lower layers ---

@@ -7,6 +7,7 @@ import typer
 from umail.boundary import handled
 from umail.context import AppContext
 from umail.views import folders as view
+from umail.views.mailbox import show_mailbox
 
 
 @handled
@@ -29,7 +30,9 @@ def rename_folder(
     to `Archive/Clients`). Missing parents are created. INBOX and special folders
     (Trash, Sent, Drafts, ...) are refused, and so is a TARGET that already exists.
     """
-    folders = cast(AppContext, ctx.obj).services().folders
+    services = cast(AppContext, ctx.obj).services()
+    show_mailbox(services.credentials.config().mailbox)
+    folders = services.folders
     view.show_renamed(folders.rename(source, target))
 
 

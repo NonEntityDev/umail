@@ -8,6 +8,7 @@ from umail.boundary import handled
 from umail.context import AppContext
 from umail.prompts import confirm
 from umail.views import messages as view
+from umail.views.mailbox import show_mailbox
 
 
 @handled
@@ -33,7 +34,9 @@ def delete(
     Every message is shown first and you are asked once to confirm, unless
     --force is given. If any UID does not exist, nothing is changed.
     """
-    service = cast(AppContext, ctx.obj).services().messages
+    services = cast(AppContext, ctx.obj).services()
+    show_mailbox(services.credentials.config().mailbox)
+    service = services.messages
     view.show_deleting(folder)
     plan = service.plan_deletion(folder, uids, hard=hard)
 

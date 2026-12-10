@@ -1,5 +1,6 @@
 exit: 0
 --- stdout ---
+Using mailbox mailbox.
 Deleting emails from INBOX...
 UID Message
 103 Dec, 10th of 2026 - 09:30am

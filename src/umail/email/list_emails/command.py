@@ -18,6 +18,7 @@ from umail.email.options import (
 )
 from umail.services.messages import SortField, SortOrder, Status
 from umail.views import messages as view
+from umail.views.mailbox import show_mailbox
 
 
 @handled
@@ -44,6 +45,7 @@ def list_emails(
     """
     services = cast(AppContext, ctx.obj).services()
     start, end = date_range(after, before)
+    show_mailbox(services.credentials.config().mailbox, to_stderr=output is Output.UID)
     if output is Output.SUMMARY:
         view.show_listing(folder, status.value, limit, start, end)
     found = services.messages.list(

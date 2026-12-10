@@ -9,6 +9,7 @@ from umail.context import AppContext
 from umail.errors import PartialFailure
 from umail.prompts import confirm
 from umail.views import folders as view
+from umail.views.mailbox import show_mailbox
 
 
 @handled
@@ -31,7 +32,9 @@ def delete_folder(
     them. INBOX and special folders (Trash, Sent, Drafts, ...) are refused, and
     so is a folder with subfolders unless --recursive is given.
     """
-    folders = cast(AppContext, ctx.obj).services().folders
+    services = cast(AppContext, ctx.obj).services()
+    show_mailbox(services.credentials.config().mailbox)
+    folders = services.folders
     plan = folders.plan_deletion(path, recursive=recursive)
 
     view.show_deletion_plan(plan)

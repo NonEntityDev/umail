@@ -1,5 +1,6 @@
 exit: 0
 --- stdout ---
+Using mailbox mailbox.
 Moved message 103 from INBOX to Work.
 --- stderr ---
 --- lower layers ---

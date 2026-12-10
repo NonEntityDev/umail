@@ -1,5 +1,6 @@
 exit: 0
 --- stdout ---
+Using mailbox mailbox.
 Renamed folder Work/Clients to Archive/Clients.
 --- stderr ---
 --- lower layers ---

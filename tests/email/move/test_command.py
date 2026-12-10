@@ -84,7 +84,9 @@ def test_moves_one_message(tmp_path: Path, recorder: Recorder) -> None:
     code, output = run(tmp_path, "123", "Folders/Receipts")
 
     assert code == 0
-    assert output == "Moved message 123 from INBOX to Folders/Receipts."
+    assert output == (
+        "Using mailbox mailbox. Moved message 123 from INBOX to Folders/Receipts."
+    )
     assert recorder.found == ["Folders/Receipts"]
     assert recorder.got == [("INBOX", [123])]
     assert recorder.moved == [([123], "Folders/Receipts")]
@@ -98,7 +100,8 @@ def test_moves_several_messages_in_the_given_order(
 
     assert code == 0
     assert output == (
-        "Moved 3 messages (130, 123, 124) from INBOX to Folders/Receipts."
+        "Using mailbox mailbox. "
+        + "Moved 3 messages (130, 123, 124) from INBOX to Folders/Receipts."
     )
     assert recorder.moved == [([130, 123, 124], "Folders/Receipts")]
 

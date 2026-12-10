@@ -7,6 +7,7 @@ import typer
 from umail.boundary import handled
 from umail.context import AppContext
 from umail.views import attachments as view
+from umail.views.mailbox import show_mailbox
 
 
 @handled
@@ -26,6 +27,7 @@ def list_attachments(
     decoded files, so they need the whole message to be downloaded.
     """
     services = cast(AppContext, ctx.obj).services()
+    show_mailbox(services.credentials.config().mailbox)
     view.show_attachments(uid, services.attachments.list(folder, uid))
 
 

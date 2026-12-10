@@ -8,7 +8,7 @@ from typing import cast, final
 import pytest
 from typer.testing import CliRunner
 
-from tests.helpers import VALID, write_config
+from tests.helpers import VALID, content, fake_credentials, write_config
 from umail.cli import app
 from umail.errors import NotFound
 from umail.infra import editor
@@ -66,7 +66,9 @@ def log(monkeypatch: pytest.MonkeyPatch) -> Log:
         cast(
             object,
             SimpleNamespace(
-                attachments=FakeAttachments(state), messages=FakeMessages(state)
+                attachments=FakeAttachments(state),
+                messages=FakeMessages(state),
+                credentials=fake_credentials(),
             ),
         ),
     )
@@ -103,7 +105,10 @@ def test_save_writes_what_the_service_returned(tmp_path: Path, log: Log) -> None
 
     assert code == 0
     assert (tmp_path / "a.txt").read_bytes() == b"hello"
-    assert stdout == f"Saved a.txt (5 B) to {tmp_path / 'a.txt'}\n"
+    assert content(stdout) == [
+        "Using mailbox work.",
+        f"Saved a.txt (5 B) to {tmp_path / 'a.txt'}",
+    ]
     assert log.calls == ["fetch INBOX 4 a.txt 1"]
 
 
@@ -138,7 +143,13 @@ def test_save_service_errors_are_the_error_line(
     def build(_path: Path, _mailbox: str | None = None) -> Services:
         fake = FakeAttachments(log)
         fake.error = NotFound("No attachment named a.txt in message 4. It has: b")
-        return cast(Services, cast(object, SimpleNamespace(attachments=fake)))
+        return cast(
+            Services,
+            cast(
+                object,
+                SimpleNamespace(attachments=fake, credentials=fake_credentials()),
+            ),
+        )
 
     monkeypatch.setattr(container, "build_services", build)
 
@@ -153,14 +164,19 @@ def test_save_service_errors_are_the_error_line(
 def test_read_fetches_then_edits_then_marks_read(tmp_path: Path, log: Log) -> None:
     code, stdout, _ = invoke(tmp_path, "email", "read", "4")
 
-    assert (code, stdout) == (0, "Marked message 4 as read.\n")
+    assert code == 0
+    assert content(stdout) == ["Using mailbox work.", "Marked message 4 as read."]
     assert log.calls == ["fetch INBOX 4", "editor .md", "mark_read INBOX 4"]
 
 
 def test_read_keep_unread_does_not_mark(tmp_path: Path, log: Log) -> None:
     code, stdout, _ = invoke(tmp_path, "email", "read", "4", "--keep-unread")
 
-    assert (code, stdout) == (0, "Message 4 was not marked as read.\n")
+    assert code == 0
+    assert content(stdout) == [
+        "Using mailbox work.",
+        "Message 4 was not marked as read.",
+    ]
     assert log.calls == ["fetch INBOX 4", "editor .md"]
 
 

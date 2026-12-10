@@ -55,7 +55,9 @@ def test_reports_each_created_folder(
 
     assert code == 0
     assert seen == ["Work/Clients"]
-    assert output == "Created folder Work Created folder Work/Clients"
+    assert output == (
+        "Using mailbox mailbox. Created folder Work Created folder Work/Clients"
+    )
     assert conn.logged_out
 
 
@@ -70,7 +72,7 @@ def test_errors_are_reported_without_a_traceback(
     code, output = run(tmp_path, "Work")
 
     assert code == 1
-    assert output == "Error: Folder Work already exists"
+    assert output == "Using mailbox mailbox. Error: Folder Work already exists"
     assert conn.logged_out
 
 

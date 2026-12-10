@@ -10,6 +10,7 @@ from umail.context import AppContext
 from umail.email.compose_flow import compose_and_send, with_options
 from umail.errors import InvalidInput
 from umail.views import compose as view
+from umail.views.mailbox import show_mailbox
 
 
 @handled
@@ -63,6 +64,7 @@ def forward(
     if as_attachment and no_attachments:
         raise InvalidInput("--no-attachments cannot be used with --as-attachment")
     services = cast(AppContext, ctx.obj).services()
+    show_mailbox(services.credentials.config().mailbox)
     result = services.outbox.prepare_forward(
         folder, uid, as_attachment=as_attachment, keep_attachments=not no_attachments
     )

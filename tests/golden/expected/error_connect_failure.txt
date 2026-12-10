@@ -1,5 +1,6 @@
 exit: 1
 --- stdout ---
+Using mailbox mailbox.
 Listing emails on INBOX with status unread...
 --- stderr ---
 Error: Cannot connect to imap.example.com:993: refused

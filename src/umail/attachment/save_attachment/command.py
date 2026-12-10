@@ -10,6 +10,7 @@ from umail.context import AppContext
 from umail.errors import InvalidInput
 from umail.infra.files import write_private
 from umail.views import attachments as view
+from umail.views.mailbox import show_mailbox
 
 
 @handled
@@ -49,6 +50,7 @@ def save_attachment(
     only by you. The message is read without marking it as read.
     """
     services = cast(AppContext, ctx.obj).services()
+    show_mailbox(services.credentials.config().mailbox)
     attachment = services.attachments.fetch(folder, uid, name, index)
 
     path = resolve_destination(target.expanduser(), attachment.info.name)

@@ -7,12 +7,14 @@ import typer
 from umail.boundary import handled
 from umail.context import AppContext
 from umail.views import folders as view
+from umail.views.mailbox import show_mailbox
 
 
 @handled
 def list_folders(ctx: typer.Context) -> None:
     """List the folders of the IMAP account."""
     services = cast(AppContext, ctx.obj).services()
+    show_mailbox(services.credentials.config().mailbox)
     view.show_folders(services.folders.list())
 
 

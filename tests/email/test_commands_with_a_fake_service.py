@@ -10,7 +10,7 @@ from typing import cast, final
 import pytest
 from typer.testing import CliRunner
 
-from tests.helpers import VALID, content, write_config
+from tests.helpers import VALID, content, fake_credentials, write_config
 from umail.cli import app
 from umail.errors import InvalidInput, NotFound, Refused
 from umail.models import (
@@ -107,7 +107,10 @@ class FakeMessages:
 @pytest.fixture
 def fake(monkeypatch: pytest.MonkeyPatch) -> FakeMessages:
     service = FakeMessages()
-    services = cast(Services, cast(object, SimpleNamespace(messages=service)))
+    services = cast(
+        Services,
+        cast(object, SimpleNamespace(messages=service, credentials=fake_credentials())),
+    )
 
     def build(_path: Path, _mailbox: str | None = None) -> Services:
         return services
@@ -126,7 +129,7 @@ def test_list_passes_the_options(tmp_path: Path, fake: FakeMessages) -> None:
     code, stdout, _ = invoke(tmp_path, "list", "-f", "Work", "-s", "all", "-n", "3")
 
     assert code == 0
-    assert content(stdout)[0] == "Listing up to 3 emails on Work with status all..."
+    assert content(stdout)[1] == "Listing up to 3 emails on Work with status all..."
     assert "Dec, 10th of 2026 - 09:30am" in stdout
     assert fake.calls == ["list Work all 3 date desc"]
 
@@ -159,7 +162,7 @@ def test_list_date_range_is_passed_and_announced(
     )
 
     assert code == 0
-    assert content(stdout)[0] == (
+    assert content(stdout)[1] == (
         "Listing up to 5 emails on INBOX with status unread, "
         + "received from 2026-12-01 before 2026-12-10..."
     )
@@ -185,7 +188,7 @@ def test_list_one_sided_range(tmp_path: Path, fake: FakeMessages) -> None:
     code, stdout, _ = invoke(tmp_path, "list", "--before", "2026-12-10")
 
     assert code == 0
-    assert content(stdout)[0] == (
+    assert content(stdout)[1] == (
         "Listing emails on INBOX with status unread, received before 2026-12-10..."
     )
     assert fake.calls == ["list INBOX unread None date desc before=2026-12-10"]
@@ -232,7 +235,10 @@ def test_delete_refusal_is_the_error_line(tmp_path: Path, fake: FakeMessages) ->
 
     code, stdout, stderr = invoke(tmp_path, "delete", "7", "--force")
 
-    assert (code, content(stdout)) == (1, ["Deleting emails from INBOX..."])
+    assert (code, content(stdout)) == (
+        1,
+        ["Using mailbox work.", "Deleting emails from INBOX..."],
+    )
     assert stderr == "Error: The messages are already in 'Trash'\n"
     assert fake.calls == ["plan INBOX [7] hard=False"]
 
@@ -240,7 +246,11 @@ def test_delete_refusal_is_the_error_line(tmp_path: Path, fake: FakeMessages) ->
 def test_move(tmp_path: Path, fake: FakeMessages) -> None:
     code, stdout, _ = invoke(tmp_path, "move", "7", "8", "Work")
 
-    assert (code, stdout) == (0, "Moved 2 messages (7, 8) from INBOX to Work.\n")
+    assert code == 0
+    assert content(stdout) == [
+        "Using mailbox work.",
+        "Moved 2 messages (7, 8) from INBOX to Work.",
+    ]
     assert fake.calls == ["move INBOX [7, 8] Work"]
 
 
@@ -273,7 +283,7 @@ def test_search_announces_the_folder_and_term_then_shows_the_table(
     code, stdout, _ = invoke(tmp_path, "search", "  netflix ")
 
     assert code == 0
-    assert content(stdout)[0] == 'Searching emails on All Mail for "netflix"...'
+    assert content(stdout)[1] == 'Searching emails on All Mail for "netflix"...'
     assert "Dec, 10th of 2026 - 09:30am" in stdout
     assert fake.calls == [
         "prepare '  netflix ' None",
@@ -290,7 +300,7 @@ def test_search_passes_every_option(tmp_path: Path, fake: FakeMessages) -> None:
     )  # fmt: skip
 
     assert code == 0
-    assert content(stdout)[0] == (
+    assert content(stdout)[1] == (
         'Searching up to 5 emails on Work/Clients for "from:andre", '
         + "received from 2026-12-01 before 2026-12-10..."
     )
@@ -359,7 +369,8 @@ def test_list_output_uid_prints_only_the_uids(
 ) -> None:
     code, stdout, stderr = invoke(tmp_path, "list", "--output", "uid")
 
-    assert (code, stdout, stderr) == (0, "7\n", "")  # exact: it is meant to be piped
+    assert (code, stdout) == (0, "7\n")  # exact: it is meant to be piped
+    assert content(stderr) == ["Using mailbox work."]
     assert fake.calls == ["list INBOX unread None date desc no-locations"]
 
 
@@ -370,7 +381,8 @@ def test_search_output_uid_prints_only_the_uids(
 
     code, stdout, stderr = invoke(tmp_path, "search", "x", "--output", "uid")
 
-    assert (code, stdout, stderr) == (0, "7\n8\n", "")
+    assert (code, stdout) == (0, "7\n8\n")
+    assert content(stderr) == ["Using mailbox work."]
     assert fake.calls[-1] == "search All Mail 'x' None date desc no-locations"
 
 
@@ -391,7 +403,7 @@ def test_output_summary_is_the_default_and_unknown_outputs_are_refused(
 ) -> None:
     code, stdout, _ = invoke(tmp_path, "list", "--output", "summary")
     assert code == 0
-    assert content(stdout)[0].startswith("Listing emails")
+    assert content(stdout)[1].startswith("Listing emails")
 
     code, _, stderr = invoke(tmp_path, "list", "--output", "json")
     assert code != 0
