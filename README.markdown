@@ -61,15 +61,33 @@ Requires Python 3.14 or newer. The command you type is just `umail`.
 it in its own environment and puts `umail` in `~/.local/bin`:
 
 ```sh
-pipx install umail                       # once it is published
-pipx install dist/umail-0.1.0-py3-none-any.whl   # or from a wheel you built
+# from a GitHub release (replace 0.1.1 by the version you want)
+pipx install https://github.com/NonEntityDev/umail/releases/download/v0.1.1/umail-0.1.1-py3-none-any.whl
 pipx install .                           # or from a clone of the repository
+pipx install dist/umail-0.1.0-py3-none-any.whl   # or from a wheel you built
 umail --help
 ```
 
-`pip install --user umail` also puts `umail` in `~/.local/bin`. A plain
-`pip install umail` inside a virtual environment puts it in that environment's
-`bin/` folder, so activate the environment to use it. Make sure `~/.local/bin` is
+Every merge to `main` publishes a release (see [Releases](#releases)); the
+versions are listed on the repository's
+[Releases page](https://github.com/NonEntityDev/umail/releases), and the wheel
+URL is `.../releases/download/v<version>/umail-<version>-py3-none-any.whl`.
+To get the newest one without
+knowing its number, download it with the GitHub CLI and install the file:
+
+```sh
+gh release download --repo NonEntityDev/umail --pattern '*.whl' --dir /tmp/umail
+pipx install /tmp/umail/umail-*.whl
+```
+
+Installing from the source with `pipx install git+https://github.com/NonEntityDev/umail.git@v0.1.1`
+also works, but the version it reports is the one in `pyproject.toml`, not the
+release number.
+
+umail is not on PyPI, so `pip install umail` does not work; use a URL or a file.
+`pip install --user` with the wheel puts `umail` in `~/.local/bin`, and a plain
+`pip install` inside a virtual environment puts it in that environment's `bin/`
+folder, so activate the environment to use it. Make sure `~/.local/bin` is
 on your `PATH` (it normally is on Fedora and Ubuntu; otherwise add
 `export PATH="$HOME/.local/bin:$PATH"` to your shell's startup file).
 `python -m umail ...` works too, wherever the package is installed.
@@ -1073,8 +1091,8 @@ raise the version in `pyproject.toml` (`0.2.0`, `1.0.0`) in a pull request. The
 patch is set at build time, so `pyproject.toml` keeps the base version, and a
 clone reports it in `umail version`; an installed release reports its own.
 
-Install a release with `pipx install` and the URL of its wheel, found on the
-repository's Releases page.
+Install a release with `pipx install` and the URL of its wheel (see
+[Install](#install)).
 
 ### Golden output tests
 
