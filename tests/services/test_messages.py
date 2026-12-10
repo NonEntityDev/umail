@@ -1,5 +1,5 @@
 import imaplib
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import cast, final
 
@@ -62,11 +62,15 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
         sender: str | None = None,
         sort_by: SortField = SortField.DATE,
         order: SortOrder = SortOrder.DESC,
+        after: date | None = None,
+        before: date | None = None,
     ) -> list[Message]:
         origin = "" if sender is None else f" from {sender}"
         state.log.append(
             f"search {folder} {status.value} {limit} {sort_by.value} {order.value}"
             + origin
+            + ("" if after is None else f" after={after}")
+            + ("" if before is None else f" before={before}")
         )
         return list(KNOWN.values())
 
@@ -208,8 +212,10 @@ def test_server_failures_are_server_errors(
         sender: str | None = None,
         sort_by: SortField = SortField.DATE,
         order: SortOrder = SortOrder.DESC,
+        after: date | None = None,
+        before: date | None = None,
     ) -> list[Message]:
-        del sender, sort_by, order
+        del sender, sort_by, order, after, before
         raise ImapError("Search failed")
 
     monkeypatch.setattr(messages, "search_messages", search)
@@ -225,3 +231,25 @@ def test_list_passes_the_sort_to_the_imap_layer(
     _ = service.list("Work", Status.READ, 3, SortField.SUBJECT, SortOrder.ASC)
 
     assert world.log == ["search Work read 3 subject asc"]
+
+
+def test_list_passes_the_date_range_to_the_imap_layer(
+    service: MessageService, world: World
+) -> None:
+    _ = service.list(
+        "Work",
+        Status.ALL,
+        None,
+        after=date(2026, 12, 1),
+        before=date(2026, 12, 10),
+    )
+
+    assert world.log == [
+        "search Work all None date desc after=2026-12-01 before=2026-12-10"
+    ]
+
+
+def test_one_sided_ranges_are_fine(service: MessageService, world: World) -> None:
+    _ = service.list("Work", Status.ALL, None, before=date(2026, 12, 10))
+
+    assert world.log == ["search Work all None date desc before=2026-12-10"]

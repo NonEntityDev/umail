@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast, final
@@ -35,9 +35,13 @@ class FakeMessages:
         limit: int | None,
         sort_by: SortField,
         order: SortOrder,
+        after: date | None,
+        before: date | None,
     ) -> tuple[MessageSummary, ...]:
         self.calls.append(
             f"list {folder} {status.value} {limit} {sort_by.value} {order.value}"
+            + ("" if after is None else f" after={after}")
+            + ("" if before is None else f" before={before}")
         )
         return (ONE,)
 
@@ -81,7 +85,7 @@ def test_list_passes_the_options(tmp_path: Path, fake: FakeMessages) -> None:
     code, stdout, _ = invoke(tmp_path, "list", "-f", "Work", "-s", "all", "-n", "3")
 
     assert code == 0
-    assert stdout.startswith("Listing emails on Work with status all...\n")
+    assert stdout.startswith("Listing up to 3 emails on Work with status all...\n")
     assert "Dec, 10th of 2026 - 09:30am" in stdout
     assert fake.calls == ["list Work all 3 date desc"]
 
@@ -104,6 +108,46 @@ def test_list_sort_options(
 
     assert code == 0
     assert fake.calls == [f"list INBOX unread None {expected}"]
+
+
+def test_list_date_range_is_passed_and_announced(
+    tmp_path: Path, fake: FakeMessages
+) -> None:
+    code, stdout, _ = invoke(
+        tmp_path, "list", "-n", "5", "--after", "2026-12-01", "--before", "2026-12-10"
+    )
+
+    assert code == 0
+    assert stdout.startswith(
+        "Listing up to 5 emails on INBOX with status unread, "
+        + "received from 2026-12-01 before 2026-12-10...\n\n"
+    )
+    assert fake.calls == [
+        "list INBOX unread 5 date desc after=2026-12-01 before=2026-12-10"
+    ]
+
+
+@pytest.mark.parametrize("before", ["2026-12-10", "2026-12-09"])
+def test_list_refuses_an_empty_range_before_announcing(
+    tmp_path: Path, fake: FakeMessages, before: str
+) -> None:
+    code, stdout, stderr = invoke(
+        tmp_path, "list", "--after", "2026-12-10", "--before", before
+    )
+
+    assert (code, stdout) == (1, "")
+    assert stderr == f"Error: Empty date range: 2026-12-10 is not before {before}\n"
+    assert fake.calls == []
+
+
+def test_list_one_sided_range(tmp_path: Path, fake: FakeMessages) -> None:
+    code, stdout, _ = invoke(tmp_path, "list", "--before", "2026-12-10")
+
+    assert code == 0
+    assert stdout.startswith(
+        "Listing emails on INBOX with status unread, received before 2026-12-10...\n"
+    )
+    assert fake.calls == ["list INBOX unread None date desc before=2026-12-10"]
 
 
 @pytest.mark.parametrize("args", [("--sort-by", "size"), ("--order", "up")])

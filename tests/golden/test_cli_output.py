@@ -244,6 +244,14 @@ SCENARIOS = [
         "search_oldest_first_limited",
         ("email", "list", "--order", "asc", "--limit", "1"),
     ),
+    Scenario(
+        "search_date_range",
+        ("email", "list", "--after", "2026-12-01", "--before", "2026-12-10"),
+    ),
+    Scenario(
+        "search_empty_date_range",
+        ("email", "list", "--after", "2026-12-10", "--before", "2026-12-10"),
+    ),
     Scenario("search_other_folder", ("email", "list", "-f", "Work")),
     Scenario("search_none", ("email", "list"), setup=setup_no_messages),
     # email delete

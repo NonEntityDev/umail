@@ -1,5 +1,5 @@
 import imaplib
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import cast, final
 
@@ -30,6 +30,7 @@ class Recorder:
     def __init__(self) -> None:
         self.args: list[tuple[str, Status, int | None]] = []
         self.sorts: list[tuple[SortField, SortOrder]] = []
+        self.ranges: list[tuple[date | None, date | None]] = []
         self.conn = FakeConn()
 
 
@@ -48,9 +49,12 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
         _sender: str | None = None,
         sort_by: SortField = SortField.DATE,
         order: SortOrder = SortOrder.DESC,
+        after: date | None = None,
+        before: date | None = None,
     ) -> list[Message]:
         rec.args.append((folder, status, limit))
         rec.sorts.append((sort_by, order))
+        rec.ranges.append((after, before))
         return [
             Message(
                 12,
@@ -144,10 +148,38 @@ def test_invalid_status_is_a_usage_error(tmp_path: Path, recorder: Recorder) -> 
     assert recorder.args == []
 
 
-def test_after_option_no_longer_exists(tmp_path: Path, recorder: Recorder) -> None:
-    code, _ = run(tmp_path, "--after", "2026-12-01")
+def test_there_is_no_date_range_by_default(tmp_path: Path, recorder: Recorder) -> None:
+    code, _ = run(tmp_path)
+
+    assert code == 0
+    assert recorder.ranges == [(None, None)]
+
+
+def test_after_and_before_reach_the_imap_layer_as_dates(
+    tmp_path: Path, recorder: Recorder
+) -> None:
+    code, _ = run(tmp_path, "--after", "2026-12-01", "--before", "2026-12-10")
+
+    assert code == 0
+    assert recorder.ranges == [(date(2026, 12, 1), date(2026, 12, 10))]
+
+
+@pytest.mark.parametrize("value", ["01/12/2026", "2026-12", "2026-02-30", "x", ""])
+@pytest.mark.parametrize("option", ["--after", "--before"])
+def test_dates_must_be_yyyy_mm_dd(
+    tmp_path: Path, recorder: Recorder, option: str, value: str
+) -> None:
+    code, _ = run(tmp_path, option, value)
 
     assert code == 2
+    assert recorder.args == []
+
+
+def test_an_empty_range_is_refused(tmp_path: Path, recorder: Recorder) -> None:
+    code, output = run(tmp_path, "--after", "2026-12-10", "--before", "2026-12-10")
+
+    assert code == 1
+    assert "Empty date range" in output
     assert recorder.args == []
 
 
@@ -163,8 +195,10 @@ def test_no_messages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         _sender: str | None = None,
         sort_by: SortField = SortField.DATE,
         order: SortOrder = SortOrder.DESC,
+        after: date | None = None,
+        before: date | None = None,
     ) -> list[Message]:
-        del sort_by, order
+        del sort_by, order, after, before
         return []
 
     monkeypatch.setattr(client, "connect", fake_connect)
@@ -190,8 +224,10 @@ def test_imap_error_is_a_clean_error(
         _sender: str | None = None,
         sort_by: SortField = SortField.DATE,
         order: SortOrder = SortOrder.DESC,
+        after: date | None = None,
+        before: date | None = None,
     ) -> list[Message]:
-        del sort_by, order
+        del sort_by, order, after, before
         raise ImapError(f"Cannot open folder {folder!r}: nope")
 
     monkeypatch.setattr(client, "connect", fake_connect)

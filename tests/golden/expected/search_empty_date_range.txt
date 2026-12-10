@@ -1,0 +1,6 @@
+exit: 1
+--- stdout ---
+
+--- stderr ---
+Error: Empty date range: 2026-12-10 is not before 2026-12-10
+

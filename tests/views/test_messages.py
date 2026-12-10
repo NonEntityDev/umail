@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from io import StringIO
 from typing import cast
 
@@ -186,6 +186,60 @@ def test_listing_announcement_colours_folder_and_status(
         "Listing emails on \x1b[35mINBOX\x1b[0m with status \x1b[35munread\x1b[0m"
         + "...\n\n"
     )
+
+
+def listing_text(
+    monkeypatch: pytest.MonkeyPatch,
+    folder: str,
+    status: str,
+    limit: int | None = None,
+    after: date | None = None,
+    before: date | None = None,
+) -> str:
+    buffer = StringIO()
+    console = Console(
+        file=buffer, force_terminal=True, color_system="standard", highlight=False
+    )
+    monkeypatch.setattr(view, "out", console)
+
+    view.show_listing(folder, status, limit, after, before)
+
+    return buffer.getvalue()
+
+
+def test_listing_announcement_with_a_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    shown = listing_text(monkeypatch, "INBOX", "unread", 20)
+
+    assert shown == (
+        "Listing up to \x1b[35m20\x1b[0m emails on \x1b[35mINBOX\x1b[0m"
+        + " with status \x1b[35munread\x1b[0m...\n\n"
+    )
+
+
+def test_listing_announcement_with_a_date_range(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shown = listing_text(
+        monkeypatch, "INBOX", "all", None, date(2026, 12, 1), date(2026, 12, 10)
+    )
+
+    assert shown == (
+        "Listing emails on \x1b[35mINBOX\x1b[0m with status \x1b[35mall\x1b[0m"
+        + ", received from \x1b[35m2026-12-01\x1b[0m"
+        + " before \x1b[35m2026-12-10\x1b[0m...\n\n"
+    )
+
+
+def test_listing_announcement_with_only_one_end(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    only_after = listing_text(monkeypatch, "A", "all", None, date(2026, 12, 1), None)
+    only_before = listing_text(monkeypatch, "A", "all", None, None, date(2026, 12, 1))
+
+    assert ", received from \x1b[35m2026-12-01\x1b[0m..." in only_after
+    assert "before" not in only_after
+    assert ", received before \x1b[35m2026-12-01\x1b[0m..." in only_before
+    assert "from" not in only_before
 
 
 def moved_console(monkeypatch: pytest.MonkeyPatch) -> StringIO:

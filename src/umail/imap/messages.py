@@ -6,7 +6,7 @@ import re
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from email import policy
 from email.parser import BytesParser
 from email.utils import parseaddr
@@ -89,6 +89,17 @@ def _quote_search_text(text: str) -> str:
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+_MONTHS = (
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+)  # fmt: skip
+
+
+def _imap_date(day: date) -> str:
+    """``day`` as an IMAP date (``01-Dec-2026``), always with English months."""
+    return f"{day.day:02d}-{_MONTHS[day.month - 1]}-{day.year}"
+
+
 def _search_uids(conn: imaplib.IMAP4, *criteria: str) -> list[int]:
     typ, data = conn.uid("SEARCH", *criteria)
     if typ != "OK":
@@ -105,6 +116,8 @@ def search_messages(
     sender: str | None = None,
     sort_by: SortField = SortField.DATE,
     order: SortOrder = SortOrder.DESC,
+    after: date | None = None,
+    before: date | None = None,
 ) -> list[Message]:
     """Return the messages of ``folder`` with the given status, sorted.
 
@@ -112,6 +125,11 @@ def search_messages(
     date, the sender's address or the subject; text ignores case) and ``order``
     the direction. Messages with an equal value are ordered by date, then UID,
     in the same direction.
+
+    With ``after`` only messages received on that day or later are returned, with
+    ``before`` only those received earlier than that day (so the two make a
+    half-open range). The server compares the date of the message's received
+    time, ignoring the time of day. The filters apply before sorting and limiting.
 
     With ``sender`` only messages whose ``From`` header contains that text are
     returned (the server matches substrings, ignoring case).
@@ -127,6 +145,10 @@ def search_messages(
     criteria = [_STATUS_CRITERIA[status]]
     if sender is not None:
         criteria += ["FROM", _quote_search_text(sender)]
+    if after is not None:
+        criteria += ["SINCE", _imap_date(after)]
+    if before is not None:
+        criteria += ["BEFORE", _imap_date(before)]
     uids = _search_uids(conn, *criteria)
     logger.debug("Found %d %s messages in %r", len(uids), status, folder)
     descending = order is SortOrder.DESC

@@ -1,6 +1,6 @@
 exit: 0
 --- stdout ---
-Listing emails on INBOX with status all...
+Listing up to 2 emails on INBOX with status all...
 
 UID   Message                                          
 ───────────────────────────────────────────────────────

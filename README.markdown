@@ -316,6 +316,7 @@ poetry run python -m umail email list --folder "Work" --status read
 poetry run python -m umail email list --status all --limit 20   # the 20 newest
 poetry run python -m umail email list --sort-by from --order asc   # A-Z by sender
 poetry run python -m umail email list --sort-by subject --limit 10
+poetry run python -m umail email list --status all --after 2026-12-01 --before 2026-12-08
 ```
 
 | Option | Default | Meaning |
@@ -324,6 +325,8 @@ poetry run python -m umail email list --sort-by subject --limit 10
 | `-s/--status` | `unread` | `unread`, `read` or `all`, according to the IMAP `\Seen` flag. |
 | `--sort-by` | `date` | `date` (when the message was received), `from` (the sender's address) or `subject`. Case does not matter. `--sort_by` works too. |
 | `--order` | `desc` | `desc`: newest first, Z to A. `asc`: oldest first, A to Z. |
+| `--after YYYY-MM-DD` | no start | Only messages received **on this day or later**. |
+| `--before YYYY-MM-DD` | no end | Only messages received **before** this day (the day itself is out). |
 | `-n/--limit` | no limit | Show at most this many messages: the first ones in the sort order, so the newest by default. |
 
 The options combine: `--status all --limit 5` lists the five newest messages,
@@ -333,7 +336,21 @@ subject (upper and lower case count as the same) are ordered by date, then UID,
 in the direction you chose. `email list` only filters by folder, status and
 count; a command to search by sender, subject and the like is planned.
 
-There is no date filter. Without `--limit` the command lists every message with
+**Date range.** `--after` and `--before` together are a "between": the first day
+is in and the last day is out, so `--after 2026-12-01 --before 2026-12-08` is the
+seven days from 1 to 7 December. Windows placed one after the other
+(`--before 12-08`, then `--after 12-08 --before 12-15`) leave no gap and no
+overlap, and one whole day is `--after 2026-12-09 --before 2026-12-10`. Either
+option can be used alone. The range is applied first, then sorting and
+`--limit`, so `--after 2026-12-01 --limit 20` is the 20 newest of December. The
+dates must be written `yyyy-mm-dd`; another format or an impossible date
+(`2026-02-30`) is refused, and so is a range that is empty (`--after` on or after
+`--before`). The date is the one the server recorded when the message was
+received, compared without the time of day: a message received a few hours
+after midnight at one edge of the range can be on the other side of it than the
+local time shown in the table suggests.
+
+Without `--limit` the command lists every message with
 the chosen status, so `--status all` on a large folder can take a while. With
 `--limit` and the default `--sort-by date` it first fetches only the received
 dates of the matching messages and then the headers of the first N, so it stays
@@ -341,8 +358,11 @@ fast on large folders. Sorting by `from` or `subject` needs the headers of every
 matching message, so combine them with `--limit` on a large folder knowing that
 the whole folder is read first.
 
-The first line says what is being listed, filters included (the folder and the
-status are shown in purple), then comes a table, newest
+The first line says what is being listed, with the limit and the date range
+when you gave them (they and the folder and status are shown in purple;
+`Listing up to 20 emails on ...` with `--limit 20`, and
+`..., received from 2026-12-01 before 2026-12-08` with a range), then comes a
+table, newest
 message first:
 
 ```

@@ -1,0 +1,23 @@
+exit: 0
+--- stdout ---
+Listing emails on INBOX with status unread, received from 2026-12-01 before 2026-12-10...
+
+UID   Message                                          
+───────────────────────────────────────────────────────
+103   Dec, 10th of 2026 - 09:30am                      
+      Newest                                           
+      a@x.com                                          
+                                                       
+102   Dec, 9th of 2026 - 06:05pm                       
+      With files                                       
+      Bob <bob@x.com>                                  
+      Attachments: 2 application/pdf, 1 application/zip
+                                                       
+101   Dec, 8th of 2026 - 07:00am                       
+      [bold]Old[/]                                     
+      c@x.com                                          
+
+--- stderr ---
+
+--- lower layers ---
+search INBOX unread limit=None sort=date desc after=2026-12-01 before=2026-12-10

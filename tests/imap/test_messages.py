@@ -1,6 +1,6 @@
 import builtins
 import imaplib
-from datetime import datetime
+from datetime import date, datetime
 from typing import cast, final
 
 import pytest
@@ -761,3 +761,55 @@ def test_limit_applies_after_sorting_by_text_fields(
     fetches = [c for c in fake.calls if c[0] == "FETCH"]
     # the headers of every match are needed to know which come first
     assert all(c[2] != "(UID INTERNALDATE)" for c in fetches)
+
+
+@pytest.mark.usefixtures("utc")
+def test_dates_add_since_and_before_criteria_in_english() -> None:
+    fake = FakeConn([])
+
+    search_messages(
+        conn_of(fake),
+        "INBOX",
+        Status.ALL,
+        after=date(2026, 3, 1),
+        before=date(2026, 12, 9),
+    )
+
+    assert fake.calls[1] == (
+        "SEARCH",
+        "ALL",
+        "SINCE",
+        "01-Mar-2026",
+        "BEFORE",
+        "09-Dec-2026",
+    )
+
+
+@pytest.mark.usefixtures("utc")
+@pytest.mark.parametrize(
+    ("after", "before", "criteria"),
+    [
+        (date(2026, 1, 31), None, ("SINCE", "31-Jan-2026")),
+        (None, date(2026, 5, 2), ("BEFORE", "02-May-2026")),
+        (None, None, ()),
+    ],
+)
+def test_one_sided_or_no_dates(
+    after: date | None, before: date | None, criteria: tuple[str, ...]
+) -> None:
+    fake = FakeConn([])
+
+    search_messages(conn_of(fake), "INBOX", after=after, before=before)
+
+    assert fake.calls[1] == ("SEARCH", "UNSEEN", *criteria)
+
+
+@pytest.mark.usefixtures("utc")
+def test_dates_combine_with_the_sender() -> None:
+    fake = FakeConn([])
+
+    search_messages(
+        conn_of(fake), "INBOX", Status.ALL, sender="x.com", after=date(2026, 12, 1)
+    )
+
+    assert fake.calls[1] == ("SEARCH", "ALL", "FROM", '"x.com"', "SINCE", "01-Dec-2026")

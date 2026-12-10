@@ -1,6 +1,6 @@
 exit: 0
 --- stdout ---
-Listing emails on INBOX with status unread...
+Listing up to 1 emails on INBOX with status unread...
 
 UID   Message                    
 ─────────────────────────────────

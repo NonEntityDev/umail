@@ -1,7 +1,7 @@
 """How messages and what happens to them are shown."""
 
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime
 
 from rich import box
 from rich.table import Table
@@ -85,14 +85,31 @@ def render_messages(messages: Sequence[MessageSummary]) -> Table:
     return table
 
 
-def show_listing(folder: str, status: str) -> None:
-    """Announce what is about to be listed."""
-    text = Text.assemble(
-        "Listing emails on ",
-        (folder, HIGHLIGHT_STYLE),
-        " with status ",
-        (status, HIGHLIGHT_STYLE),
-    )
+def show_listing(
+    folder: str,
+    status: str,
+    limit: int | None = None,
+    after: date | None = None,
+    before: date | None = None,
+) -> None:
+    """Announce what is about to be listed, with the filters in effect."""
+    text = Text("Listing ")
+    if limit is not None:
+        text.append("up to ")
+        text.append(str(limit), style=HIGHLIGHT_STYLE)
+        text.append(" ")
+    text.append("emails on ")
+    text.append(folder, style=HIGHLIGHT_STYLE)
+    text.append(" with status ")
+    text.append(status, style=HIGHLIGHT_STYLE)
+    if after is not None or before is not None:
+        text.append(", received")
+    if after is not None:
+        text.append(" from ")
+        text.append(after.isoformat(), style=HIGHLIGHT_STYLE)
+    if before is not None:
+        text.append(" before ")
+        text.append(before.isoformat(), style=HIGHLIGHT_STYLE)
     text.append("...")
     out.print(text, soft_wrap=True)
     out.print()

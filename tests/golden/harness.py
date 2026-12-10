@@ -11,7 +11,7 @@ import os
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from email.message import EmailMessage
 from email.policy import SMTP
 from pathlib import Path
@@ -156,11 +156,15 @@ def install(monkeypatch: pytest.MonkeyPatch, world: World) -> None:
         sender: str | None = None,
         sort_by: SortField = SortField.DATE,
         order: SortOrder = SortOrder.DESC,
+        after: date | None = None,
+        before: date | None = None,
     ) -> list[Message]:
         origin = "" if sender is None else f" from={sender}"
         world.log.append(
             f"search {folder} {status.value} limit={limit} "
             + f"sort={sort_by.value} {order.value}{origin}"
+            + ("" if after is None else f" after={after}")
+            + ("" if before is None else f" before={before}")
         )
         return list(world.found)[:limit]
 

@@ -1,6 +1,7 @@
 """Message actions: list, delete (to Trash or for good), move."""
 
 from collections.abc import Sequence
+from datetime import date
 from typing import final
 
 from umail.errors import Refused
@@ -45,12 +46,25 @@ class MessageService:
         limit: int | None,
         sort_by: SortField = SortField.DATE,
         order: SortOrder = SortOrder.DESC,
+        after: date | None = None,
+        before: date | None = None,
     ) -> tuple[MessageSummary, ...]:
         """Messages of ``folder`` with the given status, sorted (newest first by
-        default); ``limit`` keeps the first that many of the sorted messages."""
+        default); ``limit`` keeps the first that many of the sorted messages.
+
+        ``after`` (inclusive) and ``before`` (exclusive) keep the messages received
+        in that range of days; they apply before sorting and limiting.
+        """
         with translated(), self._connections.open() as conn:
             found = messages.search_messages(
-                conn, folder, status, limit, sort_by=sort_by, order=order
+                conn,
+                folder,
+                status,
+                limit,
+                sort_by=sort_by,
+                order=order,
+                after=after,
+                before=before,
             )
         return tuple(_summary(m) for m in found)
 
