@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from enum import StrEnum
 
 from umail.compose.draft import Draft
 from umail.search.query import Query
@@ -157,3 +158,22 @@ class ForwardPreparation:
 
     draft: Draft
     skipped: tuple[str, ...]
+
+
+class LinkSource(StrEnum):
+    """Where unsubscribe links were found."""
+
+    HEADER = "header"
+    BODY = "body"
+
+
+@dataclass(frozen=True)
+class UnsubscribeInfo:
+    """The unsubscribe links of one message."""
+
+    uid: int
+    sender: str
+    subject: str
+    links: tuple[str, ...] = ()
+    source: LinkSource | None = None
+    """``None`` exactly when there are no links."""

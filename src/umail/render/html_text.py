@@ -85,7 +85,7 @@ class _Output:
         return "".join(self._chunks)
 
 
-def _is_hidden(tag: Tag) -> bool:
+def is_hidden(tag: Tag) -> bool:
     style = tag.get("style")
     return tag.has_attr("hidden") or (
         isinstance(style, str) and _HIDDEN_STYLE.search(style) is not None
@@ -103,7 +103,7 @@ def _walk(
     if not isinstance(node, Tag):  # the BeautifulSoup object itself is a Tag
         return
     name = node.name.lower()
-    if name in _SKIPPED or _is_hidden(node):
+    if name in _SKIPPED or is_hidden(node):
         return
 
     if name in _PARAGRAPHS:
