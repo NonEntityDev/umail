@@ -1,0 +1,10 @@
+exit: 0
+--- stdout ---
+Moved 2 messages (103, 102) from INBOX to Work.
+
+--- stderr ---
+
+--- lower layers ---
+find_folder Work
+get INBOX [103, 102]
+move [103, 102] -> Work

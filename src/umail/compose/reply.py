@@ -45,11 +45,11 @@ def build_reply(
     in_reply_to = original.message_id
     references = f"{original.references} {in_reply_to}".strip() if in_reply_to else ""
     return Draft(
-        to=to,
-        cc=cc,
-        bcc=[],
+        to=tuple(to),
+        cc=tuple(cc),
+        bcc=(),
         subject=reply_subject(original.subject),
-        attach=[],
+        attach=(),
         body=_quote(original) if quote else "",
         in_reply_to=in_reply_to,
         references=references,

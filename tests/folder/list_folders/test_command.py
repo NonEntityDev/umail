@@ -8,9 +8,9 @@ from typer.testing import CliRunner
 from tests.helpers import VALID, write_config
 from umail.cli import app
 from umail.config import ServerConfig
-from umail.folder.list_folders.command import style_flags
 from umail.imap import client
 from umail.imap.client import Folder, ImapError
+from umail.views.folders import render_flags as style_flags
 
 runner = CliRunner()
 

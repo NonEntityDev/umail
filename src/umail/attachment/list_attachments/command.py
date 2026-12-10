@@ -3,15 +3,13 @@
 from typing import Annotated, cast
 
 import typer
-from rich.table import Table
-from rich.text import Text
 
+from umail.boundary import handled
 from umail.context import AppContext
-from umail.imap import messages
-from umail.infra.console import out
-from umail.render import markdown
+from umail.views import attachments as view
 
 
+@handled
 def list_attachments(
     ctx: typer.Context,
     uid: Annotated[
@@ -27,28 +25,8 @@ def list_attachments(
     The message is read without marking it as read. Sizes are those of the
     decoded files, so they need the whole message to be downloaded.
     """
-    with cast(AppContext, ctx.obj).imap_session() as conn:
-        raw = messages.fetch_raw_message(conn, folder, uid)
-
-    attachments = markdown.list_attachments(raw)
-    if not attachments:
-        out.print(f"Message {uid} has no attachments.")
-        return
-
-    table = Table(box=None, pad_edge=False, header_style="bold")
-    table.add_column("#", justify="right", style="dim")
-    table.add_column("Name")
-    table.add_column("Size", justify="right")
-    table.add_column("Type")
-    for number, attachment in enumerate(attachments, start=1):
-        size = "-" if attachment.size is None else markdown.format_size(attachment.size)
-        table.add_row(
-            str(number),
-            Text(attachment.name),
-            size,
-            Text(attachment.mime_type, style="dim"),
-        )
-    out.print(table)
+    services = cast(AppContext, ctx.obj).services()
+    view.show_attachments(uid, services.attachments.list(folder, uid))
 
 
 def register(app: typer.Typer) -> None:

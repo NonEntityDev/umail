@@ -1,0 +1,9 @@
+exit: 1
+--- stdout ---
+
+--- stderr ---
+Error: The messages are already in INBOX
+
+--- lower layers ---
+find_folder inbox
+get INBOX [103]

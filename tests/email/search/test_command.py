@@ -11,11 +11,12 @@ from typer.testing import CliRunner
 from tests.helpers import VALID, write_config
 from umail.cli import app
 from umail.config import ServerConfig
-from umail.email.search import command as search_command
-from umail.email.search.command import format_message, row_style
 from umail.imap import client, messages
 from umail.imap.client import ImapError
 from umail.imap.messages import Message, Status
+from umail.models import MessageSummary
+from umail.views import messages as messages_view
+from umail.views.messages import format_message, row_style
 
 runner = CliRunner()
 
@@ -181,8 +182,8 @@ def test_imap_error_is_a_clean_error(
 def test_row_style_is_green_for_unread_and_gray_for_read() -> None:
     when = datetime(2026, 12, 9, 17, 30)
 
-    assert row_style(Message(1, when, "s", "a", unread=True)) == "green"
-    assert row_style(Message(2, when, "s", "a", unread=False)) == "bright_black"
+    assert row_style(MessageSummary(1, when, "s", "a", unread=True)) == "green"
+    assert row_style(MessageSummary(2, when, "s", "a", unread=False)) == "bright_black"
 
 
 @pytest.mark.usefixtures("recorder")
@@ -205,7 +206,7 @@ def test_output_layout_has_no_blank_lines(tmp_path: Path) -> None:
 
 def test_attachments_line_is_below_received_and_only_when_there_are_some() -> None:
     when = datetime(2026, 3, 5, 8, 0)
-    with_files = Message(
+    with_files = MessageSummary(
         5,
         when,
         "Hi",
@@ -213,7 +214,7 @@ def test_attachments_line_is_below_received_and_only_when_there_are_some() -> No
         unread=True,
         attachments=(("application/pdf", 1), ("application/zip", 2)),
     )
-    without = Message(6, when, "Hi", "a@x.com", unread=True)
+    without = MessageSummary(6, when, "Hi", "a@x.com", unread=True)
 
     lines = format_message(with_files).plain.splitlines()
     assert lines[-2:] == [
@@ -225,8 +226,8 @@ def test_attachments_line_is_below_received_and_only_when_there_are_some() -> No
 
 def test_attachments_line_has_the_same_color_as_the_other_fields() -> None:
     one = (("application/pdf", 1),)
-    unread = Message(5, datetime(2026, 3, 5), "Hi", "a@x.com", True, one)
-    read = Message(6, datetime(2026, 3, 5), "Hi", "a@x.com", False, one)
+    unread = MessageSummary(5, datetime(2026, 3, 5), "Hi", "a@x.com", True, one)
+    read = MessageSummary(6, datetime(2026, 3, 5), "Hi", "a@x.com", False, one)
 
     for message, color in ((unread, "green"), (read, "bright_black")):
         text = format_message(message)
@@ -239,7 +240,7 @@ def test_attachments_line_has_the_same_color_as_the_other_fields() -> None:
 
 
 def test_format_message() -> None:
-    message = Message(5, datetime(2026, 3, 5, 8, 0), "Hi", "a@x.com")
+    message = MessageSummary(5, datetime(2026, 3, 5, 8, 0), "Hi", "a@x.com")
 
     assert format_message(message).plain == (
         "---\nUID: 5\nFrom: a@x.com\nSubject: Hi\nReceived: 2026-03-05 08:00"
@@ -254,7 +255,7 @@ def test_separator_is_always_gray_and_fields_follow_read_state(
     console = Console(
         file=buffer, force_terminal=True, color_system="standard", width=100
     )
-    monkeypatch.setattr(search_command, "out", console)
+    monkeypatch.setattr(messages_view, "out", console)
 
     run(tmp_path)
 

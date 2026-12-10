@@ -1,0 +1,17 @@
+exit: 0
+--- stdout ---
+Nothing to send: the message was not changed.
+
+--- stderr ---
+
+--- lower layers ---
+--- editor opened new-message.md ---
+---
+to: []
+cc: []
+bcc: []
+subject: ''
+attach: []
+---
+
+

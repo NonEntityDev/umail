@@ -14,7 +14,13 @@ from enum import StrEnum
 from typing import cast
 
 from umail.imap.bodystructure import attachment_types, find_bodystructure
-from umail.imap.client import ImapError, as_text, list_folders, quote_mailbox
+from umail.imap.client import (
+    ImapError,
+    NotFoundError,
+    as_text,
+    list_folders,
+    quote_mailbox,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -128,7 +134,7 @@ def get_messages(conn: imaplib.IMAP4, folder: str, uids: list[int]) -> list[Mess
     if missing:
         noun = "UID" if len(missing) == 1 else "UIDs"
         listed = ", ".join(map(str, missing))
-        raise ImapError(f"No message with {noun} {listed} in folder {folder!r}")
+        raise NotFoundError(f"No message with {noun} {listed} in folder {folder!r}")
     return [by_uid[uid] for uid in uids]
 
 
@@ -147,7 +153,7 @@ def fetch_raw_message(conn: imaplib.IMAP4, folder: str, uid: int) -> bytes:
             literal = cast(tuple[object, ...], item)[1]
             if isinstance(literal, bytes):
                 return literal
-    raise ImapError(f"No message with UID {uid} in folder {folder!r}")
+    raise NotFoundError(f"No message with UID {uid} in folder {folder!r}")
 
 
 def mark_seen(conn: imaplib.IMAP4, folder: str, uid: int) -> None:
@@ -173,7 +179,7 @@ def find_trash_folder(conn: imaplib.IMAP4) -> str:
     for folder in list_folders(conn):
         if "\\trash" in (flag.lower() for flag in folder.flags):
             return folder.name
-    raise ImapError(
+    raise NotFoundError(
         "Could not find the Trash folder (no folder has the \\Trash attribute); "
         + "use --hard to delete the messages permanently"
     )

@@ -1,0 +1,103 @@
+"""Message actions: search, delete (to Trash or for good), move."""
+
+from collections.abc import Sequence
+from typing import final
+
+from umail.errors import Refused
+from umail.imap import client, messages
+from umail.imap.messages import Message, Status
+from umail.models import (
+    MessageDeletionPlan,
+    MessageSummary,
+    MoveResult,
+    RawMessage,
+)
+from umail.services.connection import Connections
+from umail.services.translate import translated
+
+__all__ = ["MessageService", "Status"]
+
+
+def _summary(message: Message) -> MessageSummary:
+    return MessageSummary(
+        message.uid,
+        message.received,
+        message.subject,
+        message.sender,
+        message.unread,
+        tuple(message.attachments),
+    )
+
+
+def _unique(uids: Sequence[int]) -> list[int]:
+    return list(dict.fromkeys(uids))  # drop duplicates, keep the given order
+
+
+@final
+class MessageService:
+    def __init__(self, connections: Connections) -> None:
+        self._connections = connections
+
+    def search(
+        self, folder: str, status: Status, limit: int | None
+    ) -> tuple[MessageSummary, ...]:
+        """Messages of ``folder``, newest first."""
+        with translated(), self._connections.open() as conn:
+            found = messages.search_messages(conn, folder, status, limit)
+        return tuple(_summary(m) for m in found)
+
+    def plan_deletion(
+        self, folder: str, uids: Sequence[int], *, hard: bool
+    ) -> MessageDeletionPlan:
+        """What deleting ``uids`` would do. Changes nothing.
+
+        Raises ``NotFound`` for a missing UID and ``Refused`` when the messages
+        are already in Trash and ``hard`` is not set.
+        """
+        wanted = _unique(uids)
+        with translated(), self._connections.open() as conn:
+            found = messages.get_messages(conn, folder, wanted)
+            trash: str | None = None
+            if not hard:
+                trash = messages.find_trash_folder(conn)
+                if trash == folder:
+                    raise Refused(
+                        f"The messages are already in {trash!r}; "
+                        + "use --hard to delete them permanently"
+                    )
+        return MessageDeletionPlan(folder, tuple(_summary(m) for m in found), trash)
+
+    def delete(self, plan: MessageDeletionPlan) -> None:
+        """Carry out ``plan``: move to Trash, or expunge when permanent."""
+        uids = list(plan.uids)
+        with translated(), self._connections.open() as conn:
+            messages.open_folder(conn, plan.folder, readonly=False)
+            if plan.destination is None:
+                messages.delete_messages(conn, uids)
+            else:
+                messages.move_messages(conn, uids, plan.destination)
+
+    def move(self, folder: str, uids: Sequence[int], destination: str) -> MoveResult:
+        """Move ``uids`` to the existing folder ``destination`` (``/`` path)."""
+        wanted = _unique(uids)
+        with translated(), self._connections.open() as conn:
+            target = client.find_folder(conn, destination)
+            _ = messages.get_messages(conn, folder, wanted)  # checks every UID
+            if target.casefold() == folder.casefold():
+                raise Refused(f"The messages are already in {target}")
+            messages.move_messages(conn, wanted, target)
+        return MoveResult(folder, destination, tuple(wanted))
+
+    def fetch(self, folder: str, uid: int) -> RawMessage:
+        """The message as stored; it is not marked as read."""
+        with translated(), self._connections.open() as conn:
+            data = messages.fetch_raw_message(conn, folder, uid)
+        return RawMessage(folder, uid, data)
+
+    def mark_answered(self, folder: str, uid: int) -> None:
+        with translated(), self._connections.open() as conn:
+            messages.mark_answered(conn, folder, uid)
+
+    def mark_read(self, folder: str, uid: int) -> None:
+        with translated(), self._connections.open() as conn:
+            messages.mark_seen(conn, folder, uid)

@@ -40,6 +40,22 @@ class ImapError(Exception):
     """A connection, authentication or protocol failure."""
 
 
+class NotFoundError(ImapError):
+    """A folder or message does not exist."""
+
+
+class AlreadyExistsError(ImapError):
+    """The folder to create already exists."""
+
+
+class RefusedError(ImapError):
+    """A rule forbids the action."""
+
+
+class InvalidNameError(ImapError):
+    """A folder name is not valid."""
+
+
 @dataclass(frozen=True)
 class Folder:
     name: str
@@ -113,18 +129,18 @@ def create_folder(conn: imaplib.IMAP4, path: str) -> list[str]:
     """
     segments = path.split("/")
     if any(_invalid_segment(segment) for segment in segments):
-        raise ImapError(f"Invalid folder name: {path!r}")
+        raise InvalidNameError(f"Invalid folder name: {path!r}")
 
     folders = list_folders(conn)
     delimiter = next((f.delimiter for f in folders if f.delimiter), "/")
     for segment in segments:
         if delimiter in segment:
-            raise ImapError(
+            raise InvalidNameError(
                 f"Folder names cannot contain {delimiter!r} on this server: {segment!r}"
             )
     existing = {_canonical(f.name, delimiter) for f in folders}
     if _canonical(delimiter.join(segments), delimiter) in existing:
-        raise ImapError(f"Folder {path} already exists")
+        raise AlreadyExistsError(f"Folder {path} already exists")
 
     created: list[str] = []
     for depth in range(1, len(segments) + 1):
@@ -145,7 +161,7 @@ def find_folder(conn: imaplib.IMAP4, path: str, *, hint: bool = True) -> str:
     """
     segments = path.split("/")
     if any(_invalid_segment(segment) for segment in segments):
-        raise ImapError(f"Invalid folder name: {path!r}")
+        raise InvalidNameError(f"Invalid folder name: {path!r}")
     folders = list_folders(conn)
     delimiter = next((f.delimiter for f in folders if f.delimiter), "/")
     wanted = _canonical(delimiter.join(segments), delimiter)
@@ -153,7 +169,7 @@ def find_folder(conn: imaplib.IMAP4, path: str, *, hint: bool = True) -> str:
         if _canonical(folder.name, delimiter) == wanted:
             return folder.name
     suffix = f"; create it with `umail folder create {path}`" if hint else ""
-    raise ImapError(f"Folder {path} does not exist{suffix}")
+    raise NotFoundError(f"Folder {path} does not exist{suffix}")
 
 
 @dataclass(frozen=True)
@@ -176,7 +192,7 @@ def plan_folder_deletion(
     """
     target = find_folder(conn, path, hint=False)
     if target.casefold() == "inbox":
-        raise ImapError("INBOX cannot be deleted")
+        raise RefusedError("INBOX cannot be deleted")
 
     folders = list_folders(conn)
     delimiter = next((f.delimiter for f in folders if f.delimiter), "/")
@@ -188,13 +204,13 @@ def plan_folder_deletion(
     for folder in involved:
         special = [x for x in folder.flags if x.casefold() in SPECIAL_USE_FLAGS]
         if special:
-            raise ImapError(
+            raise RefusedError(
                 f"Folder {_shown(folder.name, delimiter)} is a special folder "
                 + f"({special[0]}) and cannot be deleted"
             )
     if below and not recursive:
         names = ", ".join(sorted(_shown(f.name, delimiter) for f in below))
-        raise ImapError(
+        raise RefusedError(
             f"Folder {path} has subfolders: {names}; "
             + "use --recursive to delete them too"
         )

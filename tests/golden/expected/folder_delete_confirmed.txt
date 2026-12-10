@@ -1,0 +1,12 @@
+exit: 0
+--- stdout ---
+Folder:   Old
+Messages: 42
+These messages will be deleted permanently (they do not go to Trash).
+Delete this folder? [y/n] (n): Deleted folder Old (42 messages)
+
+--- stderr ---
+
+--- lower layers ---
+plan_folder_deletion Old recursive=False
+delete_folder Old

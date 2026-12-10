@@ -1,0 +1,43 @@
+exit: 0
+--- stdout ---
+From:    Andre Silva <andre@example.com>
+To:      "Ludwig, Patricia" <patricia@x.com>
+Cc:      Bob <bob@x.com>, Carol <carol@x.com>
+Subject: Re: Take a look [now]
+Send this message? [y/n] (n): Message sent to 3 recipients.
+Marked message 103 as answered.
+
+--- stderr ---
+
+--- lower layers ---
+fetch INBOX 103
+--- editor opened new-message.md ---
+---
+to:
+  - '"Ludwig, Patricia" <patricia@x.com>'
+cc:
+  - Bob <bob@x.com>
+  - Carol <carol@x.com>
+bcc: []
+subject: 'Re: Take a look [now]'
+attach: []
+---
+
+
+--- sent ---
+envelope: patricia@x.com, bob@x.com, carol@x.com
+From: Andre Silva <andre@example.com>
+To: "Ludwig, Patricia" <patricia@x.com>
+Cc: Bob <bob@x.com>, Carol <carol@x.com>
+Subject: Re: Take a look [now]
+In-Reply-To: <orig@x.com>
+References: <root@x.com> <orig@x.com>
+plain:
+Short.
+
+html:
+<html><body>
+<p>Short.</p>
+</body></html>
+
+mark_answered INBOX 103

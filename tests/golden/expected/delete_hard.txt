@@ -1,0 +1,14 @@
+exit: 0
+--- stdout ---
+---
+UID: 103
+From: a@x.com
+Subject: Newest
+Received: 2026-12-10 09:30
+Permanently delete this message? [y/n] (n): Permanently deleted message 103 from INBOX.
+
+--- stderr ---
+
+--- lower layers ---
+get INBOX [103]
+delete [103]

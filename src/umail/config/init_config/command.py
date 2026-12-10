@@ -6,11 +6,14 @@ from typing import Annotated, cast
 import typer
 from rich.markup import escape
 
+from umail.boundary import handled
 from umail.config import DEFAULT_CONFIG_PATH, ConfigError, write_default_config
-from umail.context import AppContext, fail
+from umail.context import AppContext
+from umail.errors import ConfigurationError
 from umail.infra.console import out
 
 
+@handled
 def init_config(
     ctx: typer.Context,
     path: Annotated[
@@ -29,7 +32,7 @@ def init_config(
     try:
         written = write_default_config(path or app_ctx.config_path, force=force)
     except ConfigError as e:
-        fail(str(e))
+        raise ConfigurationError(str(e)) from e
     out.print(
         f"[green]Created[/] {escape(str(written))}."
         + " Edit it to set your servers and password commands.",

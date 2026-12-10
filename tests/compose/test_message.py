@@ -35,13 +35,13 @@ def make_draft(**changes: object) -> Draft:
     }
     fields.update(changes)
     return Draft(
-        to=cast(list[str], fields["to"]),
-        cc=cast(list[str], fields["cc"]),
-        bcc=cast(list[str], fields["bcc"]),
+        to=cast(tuple[str, ...], fields["to"]),
+        cc=cast(tuple[str, ...], fields["cc"]),
+        bcc=cast(tuple[str, ...], fields["bcc"]),
         subject=cast(str, fields["subject"]),
-        attach=cast(list[Path], fields["attach"]),
+        attach=cast(tuple[Path, ...], fields["attach"]),
         body=cast(str, fields["body"]),
-        forwarded=cast(list[MemoryAttachment], fields.get("forwarded", [])),
+        forwarded=cast(tuple[MemoryAttachment, ...], fields.get("forwarded", ())),
     )
 
 
@@ -228,7 +228,7 @@ def test_attachment_summary_includes_forwarded_attachments(tmp_path: Path) -> No
 
 def test_threading_headers_are_set_for_replies() -> None:
     draft = Draft(
-        to=["ana@x.com"], cc=[], bcc=[], subject="Re: Hi", attach=[], body="ok\n",
+        to=("ana@x.com",), cc=(), bcc=(), subject="Re: Hi", attach=(), body="ok\n",
         in_reply_to="<orig@x.com>", references="<a@x.com> <orig@x.com>",
     )  # fmt: skip
 

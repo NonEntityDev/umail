@@ -4,11 +4,12 @@ from typing import Annotated, cast
 
 import typer
 
-from umail.context import AppContext, fail
-from umail.imap import client
-from umail.infra.console import out
+from umail.boundary import handled
+from umail.context import AppContext
+from umail.views import folders as view
 
 
+@handled
 def create_folder(
     ctx: typer.Context,
     path: Annotated[
@@ -23,14 +24,8 @@ def create_folder(
     Always write the path with /, whatever separator the server uses. Names with
     accents and spaces are fine. Nothing is created if the folder already exists.
     """
-    with cast(AppContext, ctx.obj).imap_session() as conn:
-        try:
-            created = client.create_folder(conn, path)
-        except client.ImapError as e:
-            fail(str(e))
-
-    for name in created:
-        out.print(f"Created folder {name}", soft_wrap=True, markup=False)
+    services = cast(AppContext, ctx.obj).services()
+    view.show_created(services.folders.create(path))
 
 
 def register(app: typer.Typer) -> None:

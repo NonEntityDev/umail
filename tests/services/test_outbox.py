@@ -1,0 +1,170 @@
+import imaplib
+from email.message import EmailMessage
+from pathlib import Path
+from typing import cast, final
+
+import pytest
+
+from tests.helpers import VALID, write_config
+from umail.compose.draft import Draft
+from umail.config import ServerConfig
+from umail.errors import ConfigurationError, Refused, SendFailed
+from umail.imap import client, messages
+from umail.models import Identity, SendReceipt
+from umail.services.connection import Connections
+from umail.services.credentials import Credentials
+from umail.services.outbox import OutboxService
+from umail.smtp import client as smtp_client
+from umail.smtp.client import SendError
+
+RAW = (
+    b"From: Patricia <patricia@x.com>\r\n"
+    + b"To: Andre <andre@example.com>, Bob <bob@x.com>\r\n"
+    + b"Subject: Take a look\r\n"
+    + b"Date: Thu, 10 Dec 2026 00:42:11 +0000\r\n"
+    + b"Message-ID: <orig@x.com>\r\n\r\nPlease check\r\n"
+)
+DRAFT = Draft(
+    to=("ana@x.com", "Ben <ben@x.com>"),
+    cc=(),
+    bcc=("eve@x.com",),
+    subject="Hi",
+    attach=(),
+    body="Hello\n",
+)
+
+
+@final
+class Conn:
+    def __init__(self) -> None:
+        self.logouts = 0
+
+    def logout(self) -> None:
+        self.logouts += 1
+
+
+@final
+class World:
+    def __init__(self) -> None:
+        self.conn = Conn()
+        self.fetched: list[tuple[str, int]] = []
+        self.sent: list[tuple[EmailMessage, list[str], str | None]] = []
+        self.send_error: SendError | None = None
+
+
+@pytest.fixture
+def world(monkeypatch: pytest.MonkeyPatch) -> World:
+    state = World()
+
+    def connect(_c: ServerConfig, _p: str) -> imaplib.IMAP4:
+        return cast(imaplib.IMAP4, cast(object, state.conn))
+
+    def fetch(_c: imaplib.IMAP4, folder: str, uid: int) -> bytes:
+        state.fetched.append((folder, uid))
+        return RAW
+
+    def send(
+        _s: ServerConfig,
+        message: EmailMessage,
+        recipients: list[str],
+        password: str | None = None,
+    ) -> None:
+        if state.send_error:
+            raise state.send_error
+        state.sent.append((message, list(recipients), password))
+
+    monkeypatch.setattr(client, "connect", connect)
+    monkeypatch.setattr(messages, "fetch_raw_message", fetch)
+    monkeypatch.setattr(smtp_client, "send", send)
+    return state
+
+
+def outbox(tmp_path: Path, config: str = VALID) -> OutboxService:
+    return OutboxService(Connections(Credentials(write_config(tmp_path, config))))
+
+
+def test_identity_comes_from_the_smtp_section(tmp_path: Path) -> None:
+    assert outbox(tmp_path).identity() == Identity("Andre Silva", "andre@example.com")
+
+
+def test_the_placeholder_sender_is_refused(tmp_path: Path) -> None:
+    config = VALID.replace("email: andre@example.com", "email: you@example.com")
+
+    with pytest.raises(Refused, match="placeholder address you@example.com"):
+        _ = outbox(tmp_path, config).identity()
+
+
+def test_a_missing_config_is_a_configuration_error(tmp_path: Path) -> None:
+    service = OutboxService(Connections(Credentials(tmp_path / "nope.yaml")))
+
+    with pytest.raises(ConfigurationError):
+        _ = service.identity()
+
+
+def test_prepare_forward_returns_a_draft_and_the_skipped_names(
+    tmp_path: Path, world: World
+) -> None:
+    result = outbox(tmp_path).prepare_forward(
+        "Work", 5, as_attachment=False, keep_attachments=True
+    )
+
+    assert result.draft.subject == "Fwd: Take a look"
+    assert result.draft.to == ()
+    assert result.skipped == ()
+    assert world.fetched == [("Work", 5)]
+    assert world.conn.logouts == 1
+
+
+def test_prepare_forward_as_attachment_keeps_the_raw_message(
+    tmp_path: Path, world: World
+) -> None:
+    del world
+    result = outbox(tmp_path).prepare_forward(
+        "INBOX", 5, as_attachment=True, keep_attachments=True
+    )
+
+    assert [a.mime_type for a in result.draft.forwarded] == ["message/rfc822"]
+    assert result.draft.forwarded[0].content == RAW
+
+
+def test_prepare_reply_never_copies_me(tmp_path: Path, world: World) -> None:
+    del world
+    draft = outbox(tmp_path).prepare_reply("INBOX", 5, reply_all=True, quote=False)
+
+    assert draft.to == ("Patricia <patricia@x.com>",)
+    assert draft.cc == ("Bob <bob@x.com>",)
+    assert draft.body == ""
+    assert draft.in_reply_to == "<orig@x.com>"
+
+
+def test_send_uses_the_cached_smtp_password_and_includes_bcc(
+    tmp_path: Path, world: World
+) -> None:
+    service = outbox(tmp_path)
+
+    receipt = service.send(DRAFT)
+    _ = service.send(DRAFT)
+
+    assert receipt == SendReceipt(("ana@x.com", "ben@x.com", "eve@x.com"))
+    message, recipients, password = world.sent[0]
+    assert recipients == ["ana@x.com", "ben@x.com", "eve@x.com"]
+    assert password == "smtp-secret"  # noqa: S105
+    assert message["Bcc"] is None
+    assert message["From"] == "Andre Silva <andre@example.com>"
+
+
+def test_send_failures_are_send_failed(tmp_path: Path, world: World) -> None:
+    world.send_error = SendError("Cannot connect to smtp.example.com:587: refused")
+
+    with pytest.raises(SendFailed, match="Cannot connect to smtp.example.com"):
+        _ = outbox(tmp_path).send(DRAFT)
+
+
+def test_a_failing_smtp_password_command_is_a_send_failure(
+    tmp_path: Path, world: World
+) -> None:
+    del world
+    config = VALID.replace("echo smtp-secret", "/nonexistent/command")
+
+    with pytest.raises(SendFailed, match="Password command not found"):
+        _ = outbox(tmp_path, config).send(DRAFT)

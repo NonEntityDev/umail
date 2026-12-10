@@ -42,13 +42,13 @@ def build_forward(
         name = _safe_stem(original.subject) + ".eml"
         return ForwardDraft(
             Draft(
-                to=[],
-                cc=[],
-                bcc=[],
+                to=(),
+                cc=(),
+                bcc=(),
                 subject=subject,
-                attach=[],
+                attach=(),
                 body=ATTACHED_BODY,
-                forwarded=[MemoryAttachment(name, "message/rfc822", raw)],
+                forwarded=(MemoryAttachment(name, "message/rfc822", raw),),
             ),
             skipped=[],
         )
@@ -67,13 +67,13 @@ def build_forward(
                 )
     return ForwardDraft(
         Draft(
-            to=[],
-            cc=[],
-            bcc=[],
+            to=(),
+            cc=(),
+            bcc=(),
             subject=subject,
-            attach=[],
+            attach=(),
             body="\n" + _quote(original),
-            forwarded=forwarded,
+            forwarded=tuple(forwarded),
         ),
         skipped,
     )

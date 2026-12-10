@@ -6,11 +6,12 @@ from typing import Annotated, cast
 
 import typer
 
-from umail.context import AppContext, fail
-from umail.imap import messages
+from umail.boundary import handled
+from umail.context import AppContext
+from umail.errors import InvalidInput, MailboxError
 from umail.infra import editor
-from umail.infra.console import out
 from umail.render import markdown
+from umail.views import messages as view
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +21,7 @@ class Format(StrEnum):
     RAW = "raw"
 
 
+@handled
 def read(
     ctx: typer.Context,
     uid: Annotated[
@@ -51,12 +53,11 @@ def read(
     editor (for example :w path in Vim) to keep it. The message is marked as
     read only if the editor exits successfully.
     """
-    app_ctx = cast(AppContext, ctx.obj)
+    services = cast(AppContext, ctx.obj).services()
 
-    # The connection is closed while the editor is open, so a long reading
-    # session cannot outlive the server's idle timeout.
-    with app_ctx.imap_session() as conn:
-        raw = messages.fetch_raw_message(conn, folder, uid)
+    # No connection is open while the editor is, so a long reading session
+    # cannot outlive the server's idle timeout.
+    raw = services.messages.fetch(folder, uid).data
 
     data, filename = raw, f"{uid}.eml"
     if output_format is Format.FRONTMATTER:
@@ -64,21 +65,22 @@ def read(
             rendered = markdown.render(raw, uid=uid, folder=folder)
         except Exception as e:  # untrusted input must never crash the viewer
             logger.debug("Could not render message %d", uid, exc_info=True)
-            fail(f"Could not convert message {uid} to Markdown ({e}); try --format raw")
+            raise InvalidInput(
+                f"Could not convert message {uid} to Markdown ({e}); try --format raw"
+            ) from e
         data, filename = rendered.markdown.encode("utf-8"), rendered.filename
 
     try:
         editor.open_in_editor(data, filename)
     except editor.EditorError as e:
-        fail(f"{e}. Message {uid} was not marked as read.")
+        raise MailboxError(f"{e}. Message {uid} was not marked as read.") from e
 
     if keep_unread:
-        out.print(f"Message {uid} was not marked as read.")
+        view.show_kept_unread(uid)
         return
 
-    with app_ctx.imap_session() as conn:
-        messages.mark_seen(conn, folder, uid)
-    out.print(f"Marked message {uid} as read.")
+    services.messages.mark_read(folder, uid)
+    view.show_marked_read(uid)
 
 
 def register(app: typer.Typer) -> None:

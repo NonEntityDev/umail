@@ -3,50 +3,14 @@
 from typing import Annotated, cast
 
 import typer
-from rich.text import Text
 
+from umail.boundary import handled
 from umail.context import AppContext
-from umail.imap import messages
-from umail.imap.messages import Status
-from umail.infra.console import out
-
-DISPLAY_DATE_FORMAT = "%Y-%m-%d %H:%M"
-
-UNREAD_STYLE = "green"
-READ_STYLE = "bright_black"
-SEPARATOR_STYLE = "bright_black"
+from umail.services.messages import Status
+from umail.views import messages as view
 
 
-def row_style(message: messages.Message) -> str:
-    """Field style: green for unread messages, gray for read ones."""
-    return UNREAD_STYLE if message.unread else READ_STYLE
-
-
-def format_message(message: messages.Message) -> Text:
-    """Render one message as a ``---``-separated block.
-
-    The separator is always gray; the fields follow the unread/read colour.
-    """
-    received = message.received.strftime(DISPLAY_DATE_FORMAT)
-    attachments = (
-        "\nAttachments: "
-        + ", ".join(f"{count} {mime}" for mime, count in message.attachments)
-        if message.attachments
-        else ""
-    )
-    return Text.assemble(
-        ("---\n", SEPARATOR_STYLE),
-        (
-            f"UID: {message.uid}\n"
-            + f"From: {message.sender}\n"
-            + f"Subject: {message.subject}\n"
-            + f"Received: {received}"
-            + attachments,
-            row_style(message),
-        ),
-    )
-
-
+@handled
 def search(
     ctx: typer.Context,
     folder: Annotated[
@@ -71,15 +35,8 @@ def search(
 
     Unread messages are shown in green and read messages in gray.
     """
-    with cast(AppContext, ctx.obj).imap_session() as conn:
-        found = messages.search_messages(conn, folder, status, limit)
-
-    if not found:
-        out.print("No messages found.")
-        return
-
-    for message in found:
-        out.print(format_message(message), soft_wrap=True)
+    services = cast(AppContext, ctx.obj).services()
+    view.show_messages(services.messages.search(folder, status, limit))
 
 
 def register(app: typer.Typer) -> None:

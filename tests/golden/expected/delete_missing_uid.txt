@@ -1,0 +1,8 @@
+exit: 1
+--- stdout ---
+
+--- stderr ---
+Error: No message with UID 999 in folder 'INBOX'
+
+--- lower layers ---
+get INBOX [103, 999]

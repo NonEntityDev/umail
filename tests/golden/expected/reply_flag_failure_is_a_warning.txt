@@ -1,0 +1,62 @@
+exit: 0
+--- stdout ---
+From:    Andre Silva <andre@example.com>
+To:      "Ludwig, Patricia" <patricia@x.com>
+Subject: Re: Take a look [now]
+Send this message? [y/n] (n): Message sent to 1 recipient.
+
+--- stderr ---
+Error: Could not mark message 103 as answered
+Warning: the reply was sent, but message 103 could not be marked as answered.
+
+--- lower layers ---
+fetch INBOX 103
+--- editor opened new-message.md ---
+---
+to:
+  - '"Ludwig, Patricia" <patricia@x.com>'
+cc: []
+bcc: []
+subject: 'Re: Take a look [now]'
+attach: []
+---
+
+
+> On 2026-12-10 00:42, "Ludwig, Patricia" <patricia@x.com> wrote:
+>
+> Hi Andre,
+> please check
+> the numbers.
+>
+> Pat
+
+--- sent ---
+envelope: patricia@x.com
+From: Andre Silva <andre@example.com>
+To: "Ludwig, Patricia" <patricia@x.com>
+Subject: Re: Take a look [now]
+In-Reply-To: <orig@x.com>
+References: <root@x.com> <orig@x.com>
+plain:
+Thanks.
+
+> On 2026-12-10 00:42, "Ludwig, Patricia" <patricia@x.com> wrote:
+>
+> Hi Andre,
+> please check
+> the numbers.
+>
+> Pat
+
+html:
+<html><body>
+<p>Thanks.</p>
+<blockquote>
+<p>On 2026-12-10 00:42, &quot;Ludwig, Patricia&quot; <a href="mailto:patricia@x.com">patricia@x.com</a> wrote:</p>
+<p>Hi Andre,<br />
+please check<br />
+the numbers.</p>
+<p>Pat</p>
+</blockquote>
+</body></html>
+

@@ -1,0 +1,6 @@
+exit: 0
+--- stdout ---
+Created <TMP>/new.yaml. Edit it to set your servers and password commands.
+
+--- stderr ---
+

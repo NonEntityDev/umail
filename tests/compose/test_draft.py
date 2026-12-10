@@ -14,11 +14,11 @@ from umail.compose.draft import (
 
 def make_draft(*, attach: list[Path] | None = None) -> Draft:
     return Draft(
-        to=["ana@x.com", "Bob Jones <bob@x.com>"],
-        cc=["carol@x.com"],
-        bcc=[],
+        to=("ana@x.com", "Bob Jones <bob@x.com>"),
+        cc=("carol@x.com",),
+        bcc=(),
         subject="Hello: a #test",
-        attach=attach or [],
+        attach=tuple(attach or ()),
         body="Hi **there**\n",
     )
 
@@ -53,14 +53,14 @@ def test_error_banner_is_ignored_on_parse_and_replaced() -> None:
 def test_scalar_is_a_one_item_list() -> None:
     draft = parse("---\nto: ana@x.com\ncc: carol@x.com, dave@x.com\n---\n\nHi\n")
 
-    assert draft.to == ["ana@x.com"]
-    assert draft.cc == ["carol@x.com", "dave@x.com"]
+    assert draft.to == ("ana@x.com",)
+    assert draft.cc == ("carol@x.com", "dave@x.com")
 
 
 def test_blank_values_are_empty() -> None:
     draft = parse("---\nto: ana@x.com\ncc:\nbcc:\nsubject:\nattach:\n---\n\nHi\n")
 
-    assert (draft.cc, draft.bcc, draft.subject, draft.attach) == ([], [], "", [])
+    assert (draft.cc, draft.bcc, draft.subject, draft.attach) == ((), (), "", ())
 
 
 def test_split_addresses_comma_separated_values() -> None:
@@ -135,7 +135,7 @@ def test_tilde_in_attach_is_expanded(
 
     draft = parse("---\nto: a@x.com\nattach: ~/a.txt\n---\n\nHi\n")
 
-    assert draft.attach == [tmp_path / "a.txt"]
+    assert draft.attach == (tmp_path / "a.txt",)
 
 
 def test_no_frontmatter() -> None:

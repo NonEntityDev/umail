@@ -5,13 +5,14 @@ from typing import Annotated, cast
 
 import typer
 
-from umail.compose.forward import build_forward
-from umail.context import AppContext, fail
-from umail.email.new.command import compose_and_send, with_options
-from umail.imap import messages
-from umail.infra.console import err
+from umail.boundary import handled
+from umail.context import AppContext
+from umail.email.compose_flow import compose_and_send, with_options
+from umail.errors import InvalidInput
+from umail.views import compose as view
 
 
+@handled
 def forward(
     ctx: typer.Context,
     uid: Annotated[
@@ -60,24 +61,16 @@ def forward(
     above the quoted text. The original is read without marking it as read.
     """
     if as_attachment and no_attachments:
-        fail("--no-attachments cannot be used with --as-attachment")
-    app_ctx = cast(AppContext, ctx.obj)
-    with app_ctx.imap_session() as conn:
-        raw = messages.fetch_raw_message(conn, folder, uid)
-
-    result = build_forward(
-        raw, as_attachment=as_attachment, keep_attachments=not no_attachments
+        raise InvalidInput("--no-attachments cannot be used with --as-attachment")
+    services = cast(AppContext, ctx.obj).services()
+    result = services.outbox.prepare_forward(
+        folder, uid, as_attachment=as_attachment, keep_attachments=not no_attachments
     )
-    for name in result.skipped:
-        err.print(
-            f"Warning: attachment {name} could not be decoded and is not forwarded.",
-            markup=False,
-            soft_wrap=True,
-        )
+    view.show_skipped_attachments(result.skipped)
     initial = with_options(
         result.draft, to=to, cc=cc, bcc=bcc, subject=subject, attach=attach
     )
-    compose_and_send(app_ctx, initial)
+    compose_and_send(services, initial)
 
 
 def register(app: typer.Typer) -> None:

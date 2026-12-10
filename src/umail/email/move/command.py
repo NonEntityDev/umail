@@ -4,11 +4,12 @@ from typing import Annotated, cast
 
 import typer
 
-from umail.context import AppContext, fail
-from umail.imap import client, messages
-from umail.infra.console import out
+from umail.boundary import handled
+from umail.context import AppContext
+from umail.views import messages as view
 
 
+@handled
 def move(
     ctx: typer.Context,
     uids: Annotated[
@@ -32,25 +33,8 @@ def move(
     `umail folder create`) or if any UID does not exist. The messages get new
     UIDs in the destination.
     """
-    wanted = list(dict.fromkeys(uids))  # drop duplicates, keep the given order
-    with cast(AppContext, ctx.obj).imap_session() as conn:
-        try:
-            target = client.find_folder(conn, destination)
-            _ = messages.get_messages(conn, folder, wanted)  # checks every UID
-            if target.casefold() == folder.casefold():
-                fail(f"The messages are already in {target}")
-            messages.move_messages(conn, wanted, target)
-        except client.ImapError as e:
-            fail(str(e))
-
-    what = (
-        f"{len(wanted)} messages ({', '.join(map(str, wanted))})"
-        if len(wanted) > 1
-        else f"message {wanted[0]}"
-    )
-    out.print(
-        f"Moved {what} from {folder} to {destination}.", soft_wrap=True, markup=False
-    )
+    service = cast(AppContext, ctx.obj).services().messages
+    view.show_moved(service.move(folder, uids, destination))
 
 
 def register(app: typer.Typer) -> None:

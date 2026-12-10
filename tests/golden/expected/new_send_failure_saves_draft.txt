@@ -1,0 +1,33 @@
+exit: 1
+--- stdout ---
+From:    Andre Silva <andre@example.com>
+To:      ana@x.com
+Subject: Hello
+Send this message? [y/n] (n): 
+--- stderr ---
+Error: Cannot connect to smtp.example.com:587: refused. Your message was saved to <TMP>/cache/umail/draft-<STAMP>.md
+
+--- lower layers ---
+--- editor opened new-message.md ---
+---
+to: []
+cc: []
+bcc: []
+subject: ''
+attach: []
+---
+
+
+--- saved draft ---
+---
+to:
+  - ana@x.com
+cc: []
+bcc: []
+subject: Hello
+attach: []
+---
+
+Hi **there**
+second line
+

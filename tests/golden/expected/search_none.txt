@@ -1,0 +1,8 @@
+exit: 0
+--- stdout ---
+No messages found.
+
+--- stderr ---
+
+--- lower layers ---
+search INBOX unread limit=None

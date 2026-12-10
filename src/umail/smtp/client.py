@@ -18,13 +18,21 @@ class SendError(Exception):
 
 
 def send(
-    server: ServerConfig, message: EmailMessage, recipients: Sequence[str]
+    server: ServerConfig,
+    message: EmailMessage,
+    recipients: Sequence[str],
+    password: str | None = None,
 ) -> None:
-    """Send ``message`` to ``recipients`` (the envelope, which may include Bcc)."""
-    try:
-        password = resolve_password(server)
-    except ConfigError as e:
-        raise SendError(str(e)) from e
+    """Send ``message`` to ``recipients`` (the envelope, which may include Bcc).
+
+    ``password`` is used as is; when ``None`` the ``password_command`` runs.
+    """
+    if password is None:
+        try:
+            password = resolve_password(server)
+        except ConfigError as e:
+            raise SendError(str(e)) from e
+    secret = password
 
     where = f"{server.host}:{server.port}"
     logger.debug("Connecting to %s (%s)", where, server.security)
@@ -33,7 +41,7 @@ def send(
     def one_line(error: BaseException) -> str:
         # Never show the password, even if a server echoes it back.
         text = " ".join(str(error).split())
-        return text.replace(password, "***") if password else text
+        return text.replace(secret, "***") if secret else text
 
     try:
         context = ssl.create_default_context()
@@ -45,7 +53,7 @@ def send(
             smtp = smtplib.SMTP(server.host, server.port, timeout=TIMEOUT_SECONDS)
             if server.security is Security.STARTTLS:
                 _ = smtp.starttls(context=context)
-        _ = smtp.login(server.username, password)
+        _ = smtp.login(server.username, secret)
         _ = smtp.send_message(
             message, from_addr=server.email, to_addrs=list(recipients)
         )

@@ -1,0 +1,12 @@
+exit: 0
+--- stdout ---
+Folder        Flags         
+Entrada ções                
+INBOX         \HasNoChildren
+Sent          \Sent         
+Trash         \Trash        
+Work          \HasChildren  
+Work/Clients  \HasNoChildren
+
+--- stderr ---
+

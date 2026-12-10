@@ -1,0 +1,18 @@
+exit: 0
+--- stdout ---
+---
+UID: 103
+From: a@x.com
+Subject: Newest
+Received: 2026-12-10 09:30
+---
+UID: 102
+From: Bob <bob@x.com>
+Subject: With files
+Received: 2026-12-09 18:05
+Attachments: 2 application/pdf, 1 application/zip
+
+--- stderr ---
+
+--- lower layers ---
+search INBOX all limit=2

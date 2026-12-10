@@ -1,0 +1,75 @@
+exit: 0
+--- stdout ---
+From:        Andre Silva <andre@example.com>
+To:          ana@x.com
+Subject:     Fwd: Take a look [now]
+Attachments: Budget 2027.pdf (2.0 KB), photos.zip (2.9 KB)
+Send this message? [y/n] (n): Message sent to 1 recipient.
+
+--- stderr ---
+
+--- lower layers ---
+fetch INBOX 103
+--- editor opened new-message.md ---
+---
+to: []
+cc: []
+bcc: []
+subject: 'Fwd: Take a look [now]'
+attach: []
+---
+
+
+> ---------- Forwarded message ----------
+> From: "Ludwig, Patricia" <patricia@x.com>
+> Date: 2026-12-10 00:42
+> Subject: Take a look [now]
+> To: Andre <andre@example.com>, Bob <bob@x.com>
+> Cc: Carol <carol@x.com>
+>
+> Hi Andre,
+> please check
+> the numbers.
+>
+> Pat
+
+--- sent ---
+envelope: ana@x.com
+From: Andre Silva <andre@example.com>
+To: ana@x.com
+Subject: Fwd: Take a look [now]
+plain:
+FYI, see below.
+
+> ---------- Forwarded message ----------
+> From: "Ludwig, Patricia" <patricia@x.com>
+> Date: 2026-12-10 00:42
+> Subject: Take a look [now]
+> To: Andre <andre@example.com>, Bob <bob@x.com>
+> Cc: Carol <carol@x.com>
+>
+> Hi Andre,
+> please check
+> the numbers.
+>
+> Pat
+
+html:
+<html><body>
+<p>FYI, see below.</p>
+<blockquote>
+<p>---------- Forwarded message ----------<br />
+From: &quot;Ludwig, Patricia&quot; <a href="mailto:patricia@x.com">patricia@x.com</a><br />
+Date: 2026-12-10 00:42<br />
+Subject: Take a look [now]<br />
+To: Andre <a href="mailto:andre@example.com">andre@example.com</a>, Bob <a href="mailto:bob@x.com">bob@x.com</a><br />
+Cc: Carol <a href="mailto:carol@x.com">carol@x.com</a></p>
+<p>Hi Andre,<br />
+please check<br />
+the numbers.</p>
+<p>Pat</p>
+</blockquote>
+</body></html>
+
+attachment: Budget 2027.pdf application/octet-stream 2000
+attachment: photos.zip application/octet-stream 3000

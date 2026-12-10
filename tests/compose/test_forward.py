@@ -47,7 +47,7 @@ def test_inline_forward_quotes_the_original() -> None:
     result = build_forward(make_raw(), as_attachment=False, keep_attachments=True)
     draft = result.draft
 
-    assert draft.to == draft.cc == draft.bcc == []
+    assert draft.to == draft.cc == draft.bcc == ()
     assert draft.subject == "Fwd: Take a look on that"
     assert draft.body == (
         "\n"
@@ -64,7 +64,7 @@ def test_inline_forward_quotes_the_original() -> None:
         + ">\n"
         + "> Pat\n"
     )
-    assert draft.forwarded == []
+    assert draft.forwarded == ()
     assert result.skipped == []
 
 
@@ -99,9 +99,9 @@ def test_original_attachments_are_forwarded() -> None:
         make_raw(with_attachment=True), as_attachment=False, keep_attachments=True
     )
 
-    assert result.draft.forwarded == [
-        MemoryAttachment("Q4 [x].pdf", "application/pdf", b"%PDF-data")
-    ]
+    assert result.draft.forwarded == (
+        MemoryAttachment("Q4 [x].pdf", "application/pdf", b"%PDF-data"),
+    )
 
 
 def test_attachments_can_be_dropped() -> None:
@@ -109,7 +109,7 @@ def test_attachments_can_be_dropped() -> None:
         make_raw(with_attachment=True), as_attachment=False, keep_attachments=False
     )
 
-    assert result.draft.forwarded == []
+    assert result.draft.forwarded == ()
 
 
 def test_undecodable_attachments_are_reported_not_forwarded(
@@ -136,7 +136,7 @@ def test_undecodable_attachments_are_reported_not_forwarded(
 
     result = build_forward(make_raw(), as_attachment=False, keep_attachments=True)
 
-    assert result.draft.forwarded == []
+    assert result.draft.forwarded == ()
     assert result.skipped == ["bad.bin"]
 
 
@@ -148,9 +148,9 @@ def test_as_attachment_attaches_the_whole_message() -> None:
 
     assert draft.subject == "Fwd: Take a look on that"
     assert draft.body == "See the attached message.\n"
-    assert draft.forwarded == [
-        MemoryAttachment("Take a look on that.eml", "message/rfc822", raw)
-    ]
+    assert draft.forwarded == (
+        MemoryAttachment("Take a look on that.eml", "message/rfc822", raw),
+    )
 
 
 @pytest.mark.parametrize(

@@ -9,10 +9,18 @@ from typer.testing import CliRunner
 from tests.helpers import VALID, write_config
 from umail.cli import app
 from umail.config import ServerConfig
-from umail.email.search.command import format_message
 from umail.imap import client, messages
 from umail.imap.client import ImapError
 from umail.imap.messages import Message
+from umail.models import MessageSummary
+from umail.views.messages import format_message
+
+
+def summary(m: Message) -> MessageSummary:
+    return MessageSummary(
+        m.uid, m.received, m.subject, m.sender, m.unread, tuple(m.attachments)
+    )
+
 
 runner = CliRunner()
 KNOWN = {
@@ -72,7 +80,11 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
     def fake_delete(_conn: imaplib.IMAP4, uids: list[int]) -> None:
         rec.deleted.append(list(uids))
 
+    def fake_open(_conn: imaplib.IMAP4, _folder: str, *, readonly: bool) -> None:
+        del readonly
+
     monkeypatch.setattr(client, "connect", fake_connect)
+    monkeypatch.setattr(messages, "open_folder", fake_open)
     monkeypatch.setattr(messages, "get_messages", fake_get)
     monkeypatch.setattr(messages, "find_trash_folder", fake_trash)
     monkeypatch.setattr(messages, "move_messages", fake_move)
@@ -94,7 +106,7 @@ def test_default_moves_to_trash_after_confirmation(
     code, output = run(tmp_path, "123", answer="y\n")
 
     assert code == 0
-    assert format_message(KNOWN[123]).plain in output
+    assert format_message(summary(KNOWN[123])).plain in output
     assert "Move this message to Trash?" in output
     assert "Moved message 123 from INBOX to Trash." in output
     assert recorder.got == [("INBOX", [123])]
@@ -122,7 +134,7 @@ def test_several_uids_are_shown_and_confirmed_once(
 
     assert code == 0
     for uid in (130, 123, 124):
-        assert format_message(KNOWN[uid]).plain in output
+        assert format_message(summary(KNOWN[uid])).plain in output
     assert output.index("Subject 130") < output.index("Subject 123")
     assert output.count("?") == 1  # a single question for the whole batch
     assert "Move these 3 messages to Trash?" in output
@@ -181,7 +193,7 @@ def test_force_skips_the_confirmation(
 
     assert code == 0
     assert "?" not in output
-    assert format_message(KNOWN[123]).plain in output
+    assert format_message(summary(KNOWN[123])).plain in output
     assert recorder.changed
 
 

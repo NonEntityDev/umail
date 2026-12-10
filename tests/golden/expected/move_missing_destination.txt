@@ -1,0 +1,8 @@
+exit: 1
+--- stdout ---
+
+--- stderr ---
+Error: Folder Nope does not exist; create it with `umail folder create Nope`
+
+--- lower layers ---
+find_folder Nope

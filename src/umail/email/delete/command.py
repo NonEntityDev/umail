@@ -3,14 +3,14 @@
 from typing import Annotated, cast
 
 import typer
-from rich.prompt import Confirm
 
-from umail.context import AppContext, fail
-from umail.email.search.command import format_message
-from umail.imap import messages
-from umail.infra.console import err, out
+from umail.boundary import handled
+from umail.context import AppContext
+from umail.prompts import confirm
+from umail.views import messages as view
 
 
+@handled
 def delete(
     ctx: typer.Context,
     uids: Annotated[
@@ -33,49 +33,16 @@ def delete(
     Every message is shown first and you are asked once to confirm, unless
     --force is given. If any UID does not exist, nothing is changed.
     """
-    wanted = list(dict.fromkeys(uids))  # drop duplicates, keep the given order
-    with cast(AppContext, ctx.obj).imap_session() as conn:
-        found = messages.get_messages(conn, folder, wanted)
+    service = cast(AppContext, ctx.obj).services().messages
+    plan = service.plan_deletion(folder, uids, hard=hard)
 
-        trash: str | None = None
-        if not hard:
-            trash = messages.find_trash_folder(conn)
-            if trash == folder:
-                fail(
-                    f"The messages are already in {trash!r}; "
-                    + "use --hard to delete them permanently"
-                )
+    view.show_deletion_plan(plan)
+    if not force and not confirm(view.deletion_question(plan)):
+        view.show_aborted()
+        raise typer.Exit(code=1)
 
-        for message in found:
-            out.print(format_message(message), soft_wrap=True)
-
-        many = len(wanted) > 1
-        these = f"these {len(wanted)} messages" if many else "this message"
-        question = (
-            f"Permanently delete {these}?"
-            if trash is None
-            else f"Move {these} to {trash}?"
-        )
-        if not force and not Confirm.ask(question, console=out, default=False):
-            err.print("Aborted. Nothing was changed.")
-            raise typer.Exit(code=1)
-
-        what = (
-            f"{len(wanted)} messages ({_join(wanted)})"
-            if many
-            else f"message {wanted[0]}"
-        )
-        if trash is None:
-            messages.delete_messages(conn, wanted)
-            result = f"Permanently deleted {what} from {folder}."
-        else:
-            messages.move_messages(conn, wanted, trash)
-            result = f"Moved {what} from {folder} to {trash}."
-    out.print(result, soft_wrap=True)
-
-
-def _join(uids: list[int]) -> str:
-    return ", ".join(map(str, uids))
+    service.delete(plan)
+    view.show_deleted(plan)
 
 
 def register(app: typer.Typer) -> None:

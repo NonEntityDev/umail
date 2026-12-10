@@ -1,0 +1,122 @@
+"""Immutable data transfer objects returned by the services."""
+
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from umail.compose.draft import Draft
+
+
+@dataclass(frozen=True)
+class FolderInfo:
+    """A mailbox folder as the server lists it."""
+
+    name: str
+    delimiter: str | None
+    flags: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class FolderToDelete:
+    """A folder that a deletion plan would remove."""
+
+    name: str
+    """The server's name for the folder."""
+    shown: str
+    """The name written with ``/`` between levels."""
+    messages: int
+
+
+@dataclass(frozen=True)
+class FolderDeletionPlan:
+    """What deleting a folder would remove, deepest folders first."""
+
+    folders: tuple[FolderToDelete, ...]
+
+    @property
+    def total_messages(self) -> int:
+        return sum(f.messages for f in self.folders)
+
+
+@dataclass(frozen=True)
+class MessageSummary:
+    """The headline facts of a message. ``uid`` is unique within its folder."""
+
+    uid: int
+    received: datetime
+    subject: str
+    sender: str
+    unread: bool = False
+    attachments: tuple[tuple[str, int], ...] = ()
+    """Attachments as ``(mime type, count)`` pairs, most frequent first."""
+
+
+@dataclass(frozen=True)
+class MessageDeletionPlan:
+    """Messages about to be deleted; ``destination`` is ``None`` for permanent."""
+
+    folder: str
+    messages: tuple[MessageSummary, ...]
+    destination: str | None
+
+    @property
+    def uids(self) -> tuple[int, ...]:
+        return tuple(m.uid for m in self.messages)
+
+
+@dataclass(frozen=True)
+class MoveResult:
+    """Messages moved to ``destination`` (the folder as the user wrote it)."""
+
+    folder: str
+    destination: str
+    uids: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class AttachmentInfo:
+    """An attachment as listed: ``number`` counts from 1 in the message."""
+
+    number: int
+    name: str
+    mime_type: str
+    size: int | None
+
+
+@dataclass(frozen=True)
+class AttachmentContent:
+    """A decoded attachment."""
+
+    info: AttachmentInfo
+    data: bytes = field(repr=False)
+
+
+@dataclass(frozen=True)
+class RawMessage:
+    """A message exactly as the server stores it."""
+
+    folder: str
+    uid: int
+    data: bytes = field(repr=False)
+
+
+@dataclass(frozen=True)
+class Identity:
+    """Who the messages are sent as (``From``), from the configuration."""
+
+    name: str
+    email: str
+
+
+@dataclass(frozen=True)
+class SendReceipt:
+    """A message accepted by the SMTP server."""
+
+    recipients: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ForwardPreparation:
+    """A draft for forwarding a message, and the attachments left out of it."""
+
+    draft: Draft
+    skipped: tuple[str, ...]

@@ -45,8 +45,12 @@ def recorder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Recorder:
         return result if isinstance(result, bytes) else result.encode("utf-8")
 
     def fake_send(
-        server: ServerConfig, message: EmailMessage, recipients: list[str]
+        server: ServerConfig,
+        message: EmailMessage,
+        recipients: list[str],
+        password: str | None = None,
     ) -> None:
+        del password
         if rec.send_error:
             raise rec.send_error
         rec.sent.append((server, message, list(recipients)))

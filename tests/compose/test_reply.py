@@ -49,10 +49,10 @@ def test_reply_subject(subject: str, expected: str) -> None:
 def test_replies_to_the_sender() -> None:
     draft = build_reply(raw(), reply_all=False, quote=True, own=OWN)
 
-    assert draft.to == ["Patricia Ludwig <patricia@x.com>"]
-    assert draft.cc == draft.bcc == []
+    assert draft.to == ("Patricia Ludwig <patricia@x.com>",)
+    assert draft.cc == draft.bcc == ()
     assert draft.subject == "Re: Take a look"
-    assert draft.forwarded == [] and draft.attach == []
+    assert draft.forwarded == () and draft.attach == ()
 
 
 def test_reply_to_header_wins_over_from() -> None:
@@ -60,7 +60,7 @@ def test_reply_to_header_wins_over_from() -> None:
 
     draft = build_reply(message, reply_all=False, quote=True, own=OWN)
 
-    assert draft.to == ["Support Team <support@x.com>"]
+    assert draft.to == ("Support Team <support@x.com>",)
 
 
 def test_display_names_with_commas_stay_in_one_piece() -> None:
@@ -68,7 +68,7 @@ def test_display_names_with_commas_stay_in_one_piece() -> None:
 
     draft = build_reply(message, reply_all=False, quote=True, own=OWN)
 
-    assert draft.to == ['"Ludwig, Patricia" <patricia@x.com>']
+    assert draft.to == ('"Ludwig, Patricia" <patricia@x.com>',)
 
 
 def test_reply_all_adds_the_others_without_me_or_duplicates() -> None:
@@ -79,8 +79,8 @@ def test_reply_all_adds_the_others_without_me_or_duplicates() -> None:
 
     draft = build_reply(message, reply_all=True, quote=True, own=OWN)
 
-    assert draft.to == ["Patricia Ludwig <patricia@x.com>"]
-    assert draft.cc == ["Bob <bob@x.com>", "Carol <carol@x.com>"]
+    assert draft.to == ("Patricia Ludwig <patricia@x.com>",)
+    assert draft.cc == ("Bob <bob@x.com>", "Carol <carol@x.com>")
 
 
 def test_reply_all_with_reply_to_copies_the_others_but_not_the_sender() -> None:
@@ -88,14 +88,14 @@ def test_reply_all_with_reply_to_copies_the_others_but_not_the_sender() -> None:
 
     draft = build_reply(message, reply_all=True, quote=True, own=OWN)
 
-    assert draft.to == ["list@x.com"]
-    assert draft.cc == ["bob@x.com"]  # the sender is reached through Reply-To
+    assert draft.to == ("list@x.com",)
+    assert draft.cc == ("bob@x.com",)  # the sender is reached through Reply-To
 
 
 def test_plain_reply_does_not_copy_anyone() -> None:
     message = raw(to="Andre <andre@example.com>, bob@x.com", cc="carol@x.com")
 
-    assert build_reply(message, reply_all=False, quote=True, own=OWN).cc == []
+    assert build_reply(message, reply_all=False, quote=True, own=OWN).cc == ()
 
 
 def test_replying_to_a_message_i_sent_goes_to_its_recipients() -> None:
@@ -108,10 +108,10 @@ def test_replying_to_a_message_i_sent_goes_to_its_recipients() -> None:
     one = build_reply(message, reply_all=False, quote=True, own=OWN)
     everyone = build_reply(message, reply_all=True, quote=True, own=OWN)
 
-    assert one.to == ["Ana <ana@x.com>", "Bob <bob@x.com>"]
-    assert one.cc == []
-    assert everyone.to == ["Ana <ana@x.com>", "Bob <bob@x.com>"]
-    assert everyone.cc == ["Carol <carol@x.com>"]
+    assert one.to == ("Ana <ana@x.com>", "Bob <bob@x.com>")
+    assert one.cc == ()
+    assert everyone.to == ("Ana <ana@x.com>", "Bob <bob@x.com>")
+    assert everyone.cc == ("Carol <carol@x.com>",)
 
 
 def test_no_usable_sender_leaves_to_empty() -> None:
@@ -119,7 +119,7 @@ def test_no_usable_sender_leaves_to_empty() -> None:
 
     draft = build_reply(message, reply_all=False, quote=True, own=OWN)
 
-    assert draft.to == []
+    assert draft.to == ()
 
 
 def test_threading_headers() -> None:

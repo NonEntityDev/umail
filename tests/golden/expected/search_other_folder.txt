@@ -1,0 +1,23 @@
+exit: 0
+--- stdout ---
+---
+UID: 103
+From: a@x.com
+Subject: Newest
+Received: 2026-12-10 09:30
+---
+UID: 102
+From: Bob <bob@x.com>
+Subject: With files
+Received: 2026-12-09 18:05
+Attachments: 2 application/pdf, 1 application/zip
+---
+UID: 101
+From: c@x.com
+Subject: [bold]Old[/]
+Received: 2026-12-08 07:00
+
+--- stderr ---
+
+--- lower layers ---
+search Work unread limit=None

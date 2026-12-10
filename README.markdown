@@ -725,6 +725,42 @@ poetry run poe test      # just the tests
 poetry run poe format    # format with ruff
 ```
 
-Each command lives in its own package with a `command.py` that exposes a
-`register(app)` function; groups such as `folder` and `config` do the same for
-their own sub-commands. See `src/umail/folder/` for an example.
+### Architecture
+
+Every command is split in three layers, and `tests/test_architecture.py` fails
+if a rule is broken:
+
+| Layer | Where | Does | Never |
+| --- | --- | --- | --- |
+| Command | `<group>/<command>/command.py` | validates arguments, calls services in the required order, calls views, asks for confirmations | speaks IMAP/SMTP, builds output |
+| Service | `services/` | the mailbox actions (search, delete, move, create a folder, send, ...) over the IMAP/SMTP libraries; returns immutable DTOs | prints, prompts, imports `typer`/`rich` |
+| View | `views/` | shows a DTO (a pure `render_*` plus a printing `show_*`) | decides anything, calls a service |
+
+- `models.py` holds the frozen DTOs (collections are tuples).
+- Services raise the errors of `errors.py` (`NotFound`, `Refused`, ...); the
+  `@handled` decorator of `boundary.py` is the one place that prints
+  `Error: ...` and exits with 1. Put it on every command function.
+- Services get their connections and the cached passwords from
+  `services/container.py`; a command reaches them with
+  `cast(AppContext, ctx.obj).services()`. The `password_command` runs at most
+  once per command and the configuration is read on first use.
+- Actions that need a confirmation are two calls: `plan_*` (changes nothing,
+  returns a plan DTO), then, after the view and the prompt, the action itself
+  with that plan. Prompts go through `prompts.confirm`.
+- The editor flow shared by `email new`, `forward` and `reply` is
+  `email/compose_flow.py`.
+
+To add a command: a service method and its DTO, a view, the command (with
+`register(app)`) and tests: a fake service for the command, fake connections for
+the service, DTOs for the view. See `src/umail/folder/` for an example.
+
+### Golden output tests
+
+`tests/golden/` runs every command through the real CLI with only the IMAP,
+SMTP and editor functions faked, and compares stdout, stderr and the exit code
+with `tests/golden/expected/*.txt`. A difference there means the output changed.
+If the change is intended, regenerate the files and review the diff:
+
+```sh
+UMAIL_UPDATE_GOLDEN=1 poetry run pytest tests/golden
+```

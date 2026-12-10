@@ -1,0 +1,31 @@
+exit: 1
+--- stdout ---
+
+--- stderr ---
+Error: vim exited with status 1. Message 103 was not marked as read.
+
+--- lower layers ---
+fetch INBOX 103
+--- viewed 2026-12-10 Take a look now.md ---
+---
+from: '"Ludwig, Patricia" <patricia@x.com>'
+to:
+  - Andre <andre@example.com>
+  - Bob <bob@x.com>
+cc:
+  - Carol <carol@x.com>
+subject: Take a look [now]
+date: 2026-12-10T00:42:11
+message-id: <orig@x.com>
+uid: 103
+folder: INBOX
+tags:
+  - email
+---
+
+Hi Andre,
+please check
+the numbers.
+
+Pat
+

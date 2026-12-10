@@ -1,0 +1,19 @@
+exit: 0
+--- stdout ---
+---
+UID: 103
+From: a@x.com
+Subject: Newest
+Received: 2026-12-10 09:30
+---
+UID: 101
+From: c@x.com
+Subject: [bold]Old[/]
+Received: 2026-12-08 07:00
+Moved 2 messages (103, 101) from INBOX to Trash.
+
+--- stderr ---
+
+--- lower layers ---
+get INBOX [103, 101]
+move [103, 101] -> Trash

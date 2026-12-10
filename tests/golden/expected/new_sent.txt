@@ -1,0 +1,40 @@
+exit: 0
+--- stdout ---
+From:    Andre Silva <andre@example.com>
+To:      ana@x.com
+Cc:      bob@x.com
+Bcc:     eve@x.com
+Subject: Hello
+Send this message? [y/n] (n): Message sent to 3 recipients.
+
+--- stderr ---
+
+--- lower layers ---
+--- editor opened new-message.md ---
+---
+to: []
+cc:
+  - bob@x.com
+bcc:
+  - eve@x.com
+subject: ''
+attach: []
+---
+
+
+--- sent ---
+envelope: ana@x.com, bob@x.com, eve@x.com
+From: Andre Silva <andre@example.com>
+To: ana@x.com
+Cc: bob@x.com
+Subject: Hello
+plain:
+Hi **there**
+second line
+
+html:
+<html><body>
+<p>Hi <strong>there</strong><br />
+second line</p>
+</body></html>
+

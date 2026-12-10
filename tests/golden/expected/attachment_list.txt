@@ -1,0 +1,10 @@
+exit: 0
+--- stdout ---
+#  Name               Size  Type                    
+1  Budget 2027.pdf  2.0 KB  application/octet-stream
+2  photos.zip       2.9 KB  application/octet-stream
+
+--- stderr ---
+
+--- lower layers ---
+fetch INBOX 103

@@ -39,13 +39,13 @@ class MemoryAttachment:
 
 @dataclass(frozen=True)
 class Draft:
-    to: list[str]
-    cc: list[str]
-    bcc: list[str]
+    to: tuple[str, ...]
+    cc: tuple[str, ...]
+    bcc: tuple[str, ...]
     subject: str
-    attach: list[Path]
+    attach: tuple[Path, ...]
     body: str
-    forwarded: list[MemoryAttachment] = field(default_factory=list[MemoryAttachment])
+    forwarded: tuple[MemoryAttachment, ...] = ()
     """Attachments of a forwarded message; not part of the editable note."""
     in_reply_to: str = ""
     """``Message-ID`` of the message being answered; not part of the note."""
@@ -90,9 +90,9 @@ def _valid_address(address: str) -> bool:
 def render_template(draft: Draft, error: str | None = None) -> str:
     """The text shown in the editor: frontmatter, then the Markdown body."""
     properties: dict[str, object] = {
-        "to": draft.to,
-        "cc": draft.cc,
-        "bcc": draft.bcc,
+        "to": list(draft.to),
+        "cc": list(draft.cc),
+        "bcc": list(draft.bcc),
         "subject": draft.subject,
         "attach": [str(p) for p in draft.attach],
     }
@@ -132,11 +132,11 @@ def parse(text: str) -> Draft:
         raise DraftError("Add at least one address under to")
     body = match.group(2).strip()
     return Draft(
-        to=to,
-        cc=split_addresses(_strings(properties, "cc")),
-        bcc=split_addresses(_strings(properties, "bcc")),
+        to=tuple(to),
+        cc=tuple(split_addresses(_strings(properties, "cc"))),
+        bcc=tuple(split_addresses(_strings(properties, "bcc"))),
         subject=_subject(properties.get("subject")),
-        attach=[_attachment(a) for a in _strings(properties, "attach")],
+        attach=tuple(_attachment(a) for a in _strings(properties, "attach")),
         body=body + "\n" if body else "",
     )
 

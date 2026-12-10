@@ -163,3 +163,20 @@ def test_bad_password_command_becomes_send_error() -> None:
         client.send(bad, message(), ["a@x.com"])
 
     assert FakeSMTP.calls == []
+
+
+def test_a_given_password_is_used_without_running_the_command() -> None:
+    config = server(Security.SSL)
+    config = ServerConfig(
+        host=config.host,
+        port=config.port,
+        username=config.username,
+        password_command="/nonexistent/never-run",
+        security=config.security,
+        name=config.name,
+        email=config.email,
+    )
+
+    client.send(config, message(), ["a@x.com"], "s3cret")
+
+    assert "login" in FakeSMTP.calls

@@ -1,0 +1,20 @@
+exit: 0
+--- stdout ---
+Nothing to send: the message was not changed.
+
+--- stderr ---
+
+--- lower layers ---
+fetch INBOX 103
+--- editor opened new-message.md ---
+---
+to:
+  - ana@x.com
+cc: []
+bcc: []
+subject: 'Fwd: Take a look [now]'
+attach: []
+---
+
+See the attached message.
+

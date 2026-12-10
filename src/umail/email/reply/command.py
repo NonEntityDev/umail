@@ -5,13 +5,14 @@ from typing import Annotated, cast
 
 import typer
 
-from umail.compose.reply import build_reply
+from umail.boundary import handled, show_error
 from umail.context import AppContext
-from umail.email.new.command import compose_and_send, with_options
-from umail.imap import messages
-from umail.infra.console import err, out
+from umail.email.compose_flow import compose_and_send, with_options
+from umail.errors import MailboxError
+from umail.views import compose as view
 
 
+@handled
 def reply(
     ctx: typer.Context,
     uid: Annotated[
@@ -57,28 +58,22 @@ def reply(
     threaded with the original (In-Reply-To and References), and after a
     successful send the original is marked as answered and read.
     """
-    app_ctx = cast(AppContext, ctx.obj)
-    with app_ctx.imap_session() as conn:
-        raw = messages.fetch_raw_message(conn, folder, uid)
-
-    config = app_ctx.load_config()
-    own = list(dict.fromkeys([config.smtp.email, config.imap.email]))
-    base = build_reply(raw, reply_all=reply_all, quote=not no_quote, own=own)
+    services = cast(AppContext, ctx.obj).services()
+    base = services.outbox.prepare_reply(
+        folder, uid, reply_all=reply_all, quote=not no_quote
+    )
     initial = with_options(base, to=to, cc=cc, bcc=bcc, subject=subject, attach=attach)
 
     def mark_answered() -> None:
         try:
-            with app_ctx.imap_session() as conn:
-                messages.mark_answered(conn, folder, uid)
-        except typer.Exit:  # the reason was already printed by the session
-            err.print(
-                f"Warning: the reply was sent, but message {uid} "
-                + "could not be marked as answered."
-            )
+            services.messages.mark_answered(folder, uid)
+        except MailboxError as e:
+            show_error(str(e))
+            view.show_answer_warning(uid)
         else:
-            out.print(f"Marked message {uid} as answered.")
+            view.show_marked_answered(uid)
 
-    compose_and_send(app_ctx, initial, on_sent=mark_answered)
+    compose_and_send(services, initial, on_sent=mark_answered)
 
 
 def register(app: typer.Typer) -> None:

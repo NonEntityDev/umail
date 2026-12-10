@@ -73,7 +73,13 @@ def rec(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Recorder:
         state.initial.append(text)
         return state.edit(text).encode("utf-8")
 
-    def send(_server: ServerConfig, msg: EmailMessage, recipients: list[str]) -> None:
+    def send(
+        _server: ServerConfig,
+        msg: EmailMessage,
+        recipients: list[str],
+        password: str | None = None,
+    ) -> None:
+        del password
         state.sent.append((msg, list(recipients)))
 
     monkeypatch.setattr(imap_client, "connect", connect)
