@@ -1,7 +1,10 @@
 """How composing and sending are shown."""
 
-from collections.abc import Sequence
+import contextlib
+from collections.abc import Generator, Sequence
 
+from rich import box
+from rich.table import Table
 from rich.text import Text
 
 from umail.compose.draft import Draft
@@ -18,31 +21,73 @@ def show_empty_message() -> None:
     out.print("Nothing to send: the message is empty.")
 
 
+FROM_STYLE = "purple"
+TO_STYLE = "yellow"
+CC_STYLE = "cyan"
+BCC_STYLE = "red"
+SUBJECT_STYLE = "green"
+ATTACHMENTS_STYLE = "bright_black"
+
+
 def summary_rows(
     identity: Identity, draft: Draft, attachments: Sequence[tuple[str, int]]
-) -> list[tuple[str, str]]:
-    rows: list[tuple[str, str]] = [("From", f"{identity.name} <{identity.email}>")]
-    rows.append(("To", ", ".join(draft.to)))
+) -> list[tuple[str, str, str]]:
+    """``(label, value, style)`` of each line of the summary, in display order."""
+    rows = [
+        ("From", f"{identity.name} <{identity.email}>", FROM_STYLE),
+        ("To", ", ".join(draft.to), TO_STYLE),
+    ]
     if draft.cc:
-        rows.append(("Cc", ", ".join(draft.cc)))
+        rows.append(("Cc", ", ".join(draft.cc), CC_STYLE))
     if draft.bcc:
-        rows.append(("Bcc", ", ".join(draft.bcc)))
-    rows.append(("Subject", draft.subject or "(no subject)"))
+        rows.append(("Bcc", ", ".join(draft.bcc), BCC_STYLE))
+    rows.append(("Subject", draft.subject or "(no subject)", SUBJECT_STYLE))
     if draft.attach or draft.forwarded:
         files = [f"{n} ({format_size(s)})" for n, s in attachments]
-        rows.append(("Attachments", ", ".join(files)))
+        rows.append(("Attachments", ", ".join(files), ATTACHMENTS_STYLE))
     return rows
+
+
+def render_send_summary(
+    identity: Identity, draft: Draft, attachments: Sequence[tuple[str, int]]
+) -> Table:
+    """The message about to be sent, laid out like a search result."""
+    table = Table(
+        "Field",
+        "Value",
+        box=box.SIMPLE_HEAD,
+        show_edge=False,
+        pad_edge=False,
+        header_style="bold cyan",
+    )
+    for label, value, style in summary_rows(identity, draft, attachments):
+        # Text objects, so [markup] in names and subjects is shown literally
+        table.add_row(Text(label, style=style), Text(value, style=style))
+    return table
+
+
+def show_review_intro() -> None:
+    out.print("Sending email. Please review and confirm.")
+    out.print()
 
 
 def show_send_summary(
     identity: Identity, draft: Draft, attachments: Sequence[tuple[str, int]]
 ) -> None:
-    rows = summary_rows(identity, draft, attachments)
-    width = max(len(label) for label, _ in rows) + 1
-    for label, value in rows:
-        line = Text(f"{label + ':':<{width}} ", style="bold")
-        line.append(value, style="")  # a Text, so [markup] in values is literal
-        out.print(line)
+    out.print(render_send_summary(identity, draft, attachments))
+    out.print()
+
+
+@contextlib.contextmanager
+def sending() -> Generator[None]:
+    """Show ``Sending email...`` (with a spinner on a terminal) while it runs."""
+    out.print()
+    if out.is_terminal:
+        with out.status("Sending email...", spinner="dots"):
+            yield
+    else:
+        out.print("Sending email...")
+        yield
 
 
 def show_not_sent() -> None:

@@ -149,7 +149,7 @@ def test_original_attachments_are_forwarded_and_summarised(
     code, output = run(tmp_path, "123")
 
     assert code == 0
-    assert "Attachments: Q4.pdf (400 B)" in " ".join(output.split())
+    assert "Attachments Q4.pdf (400 B)" in " ".join(output.split())
     [(msg, _)] = rec.sent
     [attached] = list(msg.iter_attachments())
     assert attached.get_filename() == "Q4.pdf"

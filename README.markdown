@@ -603,9 +603,33 @@ Write the **message** here in Markdown.
 - If the note has a problem (a bad address, a missing file, no `to`), the editor
   opens again with your text kept and a `<!-- ERROR: ... -->` line at the top.
   Closing it without changing anything cancels.
-- When the editor closes, a summary is shown (from, to, cc, bcc, subject,
-  attachments with sizes) and you must answer `y`. The default is no, and there is
-  no option to skip the question. An empty message or an unchanged note cancels.
+- When the editor closes you are asked to review the message: a table in the
+  style of `email search` lists the fields in this order (cc, bcc and attachments
+  only when there are some), and you must answer `y`. The default is no, and there
+  is no option to skip the question. An empty message or an unchanged note
+  cancels.
+
+  ```
+  Sending email. Please review and confirm.
+
+  Field        Value
+  ─────────────────────────────────────────
+  From         Andre Silva <andre@example.com>
+  To           ana@x.com
+  Cc           carol@x.com
+  Bcc          dave@x.com
+  Subject      Plans
+  Attachments  Budget 2027.pdf (2.0 KB)
+
+  Send this message? [y/n] (n): y
+
+  Sending email...
+  Message sent to 3 recipients.
+  ```
+
+  The colours: From is purple, To yellow, Attachments gray, Cc cyan, Bcc red and the
+  subject green. While the message is being sent, `Sending email...` has a
+  spinner (on a terminal; piped or redirected, it is plain text).
 - If the server refuses the message, your text is saved to
   `~/.cache/umail/draft-<date>-<time>.md` (mode `0600`, in a `0700` directory;
   `$XDG_CACHE_HOME` is honoured) and the path is shown, so a long message is not

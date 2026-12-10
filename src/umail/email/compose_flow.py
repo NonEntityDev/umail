@@ -74,13 +74,15 @@ def compose_and_send(
         references=initial.references,
     )
 
+    view.show_review_intro()
     view.show_send_summary(identity, draft, attachment_summary(draft))
     if not confirm("Send this message?"):
         view.show_not_sent()
         return
 
     try:
-        receipt = outbox.send(draft)
+        with view.sending():
+            receipt = outbox.send(draft)
     except SendFailed as e:
         path = save_draft(text)
         note = (

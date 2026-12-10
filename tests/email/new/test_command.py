@@ -233,6 +233,9 @@ def test_non_utf8_file_reopens_the_editor(tmp_path: Path, recorder: Recorder) ->
     assert len(recorder.sent) == 1
 
 
+SUMMARY_LABELS = {"From", "To", "Cc", "Bcc", "Subject", "Attachments"}
+
+
 def test_summary_lists_everything_with_sizes(
     tmp_path: Path, recorder: Recorder
 ) -> None:
@@ -247,12 +250,16 @@ def test_summary_lists_everything_with_sizes(
         answer="n\n",
     )  # fmt: skip
 
-    assert "From:" in output and "Andre Silva <andre@example.com>" in output
-    assert "To:" in output and "ana@x.com" in output
-    assert "Cc:" in output and "carol@x.com" in output
-    assert "Bcc:" in output and "dave@x.com" in output
-    assert "Subject:" in output and "Plans" in output
-    assert "Attachments:" in output and "Budget 2027.pdf (2.0 KB)" in output
+    rows = [" ".join(line.split()) for line in output.splitlines()]
+    assert "Sending email. Please review and confirm." in rows
+    assert [r for r in rows if r.split(" ")[0] in SUMMARY_LABELS] == [
+        "From Andre Silva <andre@example.com>",
+        "To ana@x.com",
+        "Cc carol@x.com",
+        "Bcc dave@x.com",
+        "Subject Plans",
+        "Attachments Budget 2027.pdf (2.0 KB)",
+    ]
 
 
 def test_summary_omits_empty_lines(tmp_path: Path, recorder: Recorder) -> None:
@@ -260,9 +267,8 @@ def test_summary_omits_empty_lines(tmp_path: Path, recorder: Recorder) -> None:
 
     _, output = run(tmp_path, answer="n\n")
 
-    assert "Cc:" not in output
-    assert "Bcc:" not in output
-    assert "Attachments:" not in output
+    labels = {line.split(" ")[0] for line in output.splitlines()}
+    assert not labels & {"Cc", "Bcc", "Attachments"}
 
 
 def test_markup_in_the_subject_is_shown_literally(
