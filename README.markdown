@@ -3,7 +3,7 @@
 A simple CLI utility to read, reply and forward emails from IMAP accounts.
 
 > Status: early development. Today it can create its configuration file, list
-> the folders of an IMAP account and list the emails of a folder.
+> the folders of an IMAP account and list the emails of a folder and move them to Trash.
 
 ## Install
 
@@ -147,17 +147,21 @@ shown as a single `Error: ...` line with exit code 1.
 poetry run python -m umail email search                      # unread messages in INBOX
 poetry run python -m umail email search --status all         # every message
 poetry run python -m umail email search --folder "Work" --status read
+poetry run python -m umail email search --status all --limit 20   # the 20 newest
 ```
 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `-f/--folder` | `INBOX` | Folder to search. Use the names shown by `folder list`. |
 | `-s/--status` | `unread` | `unread`, `read` or `all`, according to the IMAP `\Seen` flag. |
+| `-n/--limit` | no limit | Show at most this many messages, the newest ones. |
 
-There is no date filter: the command lists every message with the chosen
-status, so `--status all` on a large folder can take a while.
+There is no date filter. Without `--limit` the command lists every message with
+the chosen status, so `--status all` on a large folder can take a while. With
+`--limit` it first fetches only the received dates of the matching messages and
+then the headers of the newest N, so it stays fast on large folders.
 
-Each message is printed as a block, oldest first, separated by `---`:
+Each message is printed as a block, newest first, separated by `---`:
 
 ```
 ---
@@ -165,6 +169,7 @@ UID: 123
 From: andre@example.com
 Subject: FWD: Take a look on that
 Received: 2026-12-10 00:42
+Attachments: 2 application/zip, 1 application/pdf
 ---
 UID: 124
 From: patricia@example.com
@@ -178,6 +183,14 @@ Received: 2026-12-09 09:42
 | `From` | The sender's address. |
 | `Subject` | The subject, with encoded words decoded. |
 | `Received` | When the server received it, in your local time, as `YYYY-MM-DD HH:MM`. |
+| `Attachments` | The attachments, counted by MIME type (`2 application/zip, 1 application/pdf`), most frequent first. The line only appears when there is at least one. |
+
+A part counts as an attachment when its `Content-Disposition` is `attachment`, or
+when it has a file name and no disposition at all. Images embedded in an HTML
+body (`inline`) are not counted, and a forwarded message attached as `.eml`
+counts as one (`message/rfc822`). The MIME types are the ones the sender declared, so a
+file can show up as `application/octet-stream`. The count comes from the message's MIME structure, so no
+attachment content is downloaded.
 
 Unread messages are shown in **green** and read messages in gray; the `---`
 separators are always gray. When the output is piped or redirected the colours are dropped.
@@ -189,6 +202,60 @@ inside a folder and is not reused, unlike the sequence number, which shifts when
 mail is deleted. A message is therefore identified by its folder plus its UID.
 The `Message-ID` header is also unique, but it is not guaranteed to be present
 and the server cannot use it as a key.
+
+## 5. Delete emails
+
+```sh
+poetry run python -m umail email delete 123                  # move to Trash
+poetry run python -m umail email delete 123 124 130          # several at once
+poetry run python -m umail email delete 123 --folder Work
+poetry run python -m umail email delete 123 --hard           # delete permanently
+poetry run python -m umail email delete 123 --force          # no confirmation
+```
+
+The arguments are the `UID`s shown by `email search`, separated by spaces, and
+`--folder` (default `INBOX`) is the folder that holds them. The command first
+prints the same summary as `email search` for every message and then asks **once**
+for confirmation, defaulting to "no":
+
+```
+---
+UID: 123
+From: andre@example.com
+Subject: FWD: Take a look on that
+Received: 2026-12-10 00:42
+---
+UID: 124
+From: patricia@example.com
+Subject: To be archived.
+Received: 2026-12-09 09:42
+Move these 2 messages to Trash? [y/n] (n):
+```
+
+| Option | Meaning |
+| --- | --- |
+| *(none)* | Move the messages to the Trash folder. |
+| `--hard` | Delete them permanently, bypassing Trash. This cannot be undone. |
+| `--force` | Do not ask for confirmation. |
+
+Details:
+
+- All UIDs are checked before anything is changed. If one of them does not exist
+  the command stops and names the missing UIDs, and nothing is moved or deleted.
+- Repeated UIDs are ignored, and the messages are shown in the order you gave.
+- The Trash folder is the one the server marks with the `\Trash` attribute (you
+  can see it in `folder list`). If the server does not mark one, the command
+  stops with an error and suggests `--hard`; it never guesses a folder name.
+- Messages that are already in the Trash folder cannot be "moved to Trash", so
+  use `--hard` to remove them for good.
+- Moving copies the messages to Trash first and removes the originals only if
+  the copy worked, so a failure can leave duplicates but never loses mail.
+- Messages are removed with `UID EXPUNGE`, which only touches the given
+  messages. On a server without that extension the command refuses to continue
+  if other messages in the folder are already flagged as deleted, because a plain
+  `EXPUNGE` would remove them too.
+- Large lists are sent to the server in batches of 200 UIDs.
+- If you answer no, nothing is changed and the exit code is 1.
 
 ## Logging
 

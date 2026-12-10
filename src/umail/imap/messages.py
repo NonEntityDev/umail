@@ -13,11 +13,16 @@ from email.utils import parseaddr
 from enum import StrEnum
 from typing import cast
 
-from umail.imap.client import ImapError, as_text, quote_mailbox
+from umail.imap.bodystructure import attachment_types, find_bodystructure
+from umail.imap.client import ImapError, as_text, list_folders, quote_mailbox
 
 logger = logging.getLogger(__name__)
 
 FETCH_CHUNK_SIZE = 200
+_SUMMARY_ITEMS = (
+    "(UID FLAGS INTERNALDATE BODYSTRUCTURE "
+    + "BODY.PEEK[HEADER.FIELDS (SUBJECT FROM)])"
+)
 _UID_RE = re.compile(rb"\bUID (\d+)")
 _FLAGS_RE = re.compile(rb"\bFLAGS \(([^)]*)\)")
 
@@ -31,6 +36,8 @@ class Message:
     subject: str
     sender: str
     unread: bool = False
+    attachments: tuple[tuple[str, int], ...] = ()
+    """Attachments as ``(mime type, count)`` pairs, most frequent first."""
 
 
 class Status(StrEnum):
@@ -48,37 +55,170 @@ _STATUS_CRITERIA = {
 }
 
 
-def search_messages(
-    conn: imaplib.IMAP4, folder: str, status: Status = Status.UNREAD
-) -> list[Message]:
-    """Return the messages of ``folder`` with the given status, oldest first.
-
-    The folder is opened read-only, so nothing is marked as read.
-    """
-    typ, data = conn.select(quote_mailbox(folder), readonly=True)
+def open_folder(conn: imaplib.IMAP4, folder: str, *, readonly: bool) -> None:
+    """Select ``folder``; read-only folders never change message flags."""
+    typ, data = conn.select(quote_mailbox(folder), readonly=readonly)
     if typ != "OK":
         detail = as_text(data[0]) if data and data[0] else "unknown error"
         raise ImapError(f"Cannot open folder {folder!r}: {detail}")
 
-    typ, data = conn.uid("SEARCH", _STATUS_CRITERIA[status])
+
+def _search_uids(conn: imaplib.IMAP4, *criteria: str) -> list[int]:
+    typ, data = conn.uid("SEARCH", *criteria)
     if typ != "OK":
         raise ImapError("Search failed")
     first = data[0] if data else None
-    uids = [int(u) for u in as_text(cast(object, first)).split()] if first else []
-    logger.debug("Found %d %s messages in %r", len(uids), status, folder)
+    return [int(u) for u in as_text(cast(object, first)).split()] if first else []
 
-    messages: list[Message] = []
+
+def search_messages(
+    conn: imaplib.IMAP4,
+    folder: str,
+    status: Status = Status.UNREAD,
+    limit: int | None = None,
+) -> list[Message]:
+    """Return the messages of ``folder`` with the given status, newest first.
+
+    With ``limit`` only that many (the newest) are returned. To avoid
+    downloading the headers of the whole folder, the received dates of all
+    matches are fetched first and the headers only of the newest ones.
+
+    The folder is opened read-only, so nothing is marked as read.
+    """
+    open_folder(conn, folder, readonly=True)
+    uids = _search_uids(conn, _STATUS_CRITERIA[status])
+    logger.debug("Found %d %s messages in %r", len(uids), status, folder)
+    if limit is not None and len(uids) > limit:
+        uids = _newest_uids(conn, uids, limit)
+    found = _fetch_messages(conn, uids)
+    return sorted(found, key=lambda m: (m.received, m.uid), reverse=True)[:limit]
+
+
+def _newest_uids(conn: imaplib.IMAP4, uids: list[int], limit: int) -> list[int]:
+    """Pick the ``limit`` most recently received UIDs, fetching only dates."""
+    stamped: list[tuple[float, int]] = []
+    for chunk in _chunks(uids):
+        typ, data = conn.uid("FETCH", _uid_set(chunk), "(UID INTERNALDATE)")
+        if typ != "OK":
+            raise ImapError("Fetching message dates failed")
+        for item in cast(list[object], data):
+            line: object = (
+                cast(tuple[object, ...], item)[0] if isinstance(item, tuple) else item
+            )
+            if not isinstance(line, bytes):
+                continue
+            uid = _UID_RE.search(line)
+            stamp = imaplib.Internaldate2tuple(line)
+            if uid is not None and stamp is not None:
+                stamped.append((time.mktime(stamp), int(uid[1])))
+    stamped.sort(reverse=True)
+    logger.debug("Keeping the newest %d of %d messages", limit, len(stamped))
+    return [uid for _, uid in stamped[:limit]]
+
+
+def get_messages(conn: imaplib.IMAP4, folder: str, uids: list[int]) -> list[Message]:
+    """Return the summaries of ``uids``, in the given order.
+
+    ``folder`` is left open for writing. If any UID does not exist an
+    :class:`ImapError` naming all the missing ones is raised.
+    """
+    open_folder(conn, folder, readonly=False)
+    by_uid = {m.uid: m for m in _fetch_messages(conn, uids)}
+    missing = [uid for uid in uids if uid not in by_uid]
+    if missing:
+        noun = "UID" if len(missing) == 1 else "UIDs"
+        listed = ", ".join(map(str, missing))
+        raise ImapError(f"No message with {noun} {listed} in folder {folder!r}")
+    return [by_uid[uid] for uid in uids]
+
+
+def find_trash_folder(conn: imaplib.IMAP4) -> str:
+    """Return the name of the folder the server marks with ``\\Trash``."""
+    for folder in list_folders(conn):
+        if "\\trash" in (flag.lower() for flag in folder.flags):
+            return folder.name
+    raise ImapError(
+        "Could not find the Trash folder (no folder has the \\Trash attribute); "
+        + "use --hard to delete the messages permanently"
+    )
+
+
+def move_messages(conn: imaplib.IMAP4, uids: list[int], destination: str) -> None:
+    """Move messages of the selected folder to ``destination``.
+
+    Each batch is copied first and removed from the source only if the copy
+    worked, so a failure can leave duplicates but never loses a message.
+    """
+    for chunk in _chunks(uids):
+        typ, _ = conn.uid("COPY", _uid_set(chunk), quote_mailbox(destination))
+        if typ != "OK":
+            raise ImapError(f"Could not copy {_describe(chunk)} to {destination!r}")
+        delete_messages(conn, chunk)
+    logger.debug("Moved %d message(s) to %r", len(uids), destination)
+
+
+def delete_messages(conn: imaplib.IMAP4, uids: list[int]) -> None:
+    """Permanently delete messages of the currently selected folder.
+
+    They are flagged ``\\Deleted`` and then expunged. ``UID EXPUNGE``
+    (UIDPLUS) removes only those messages. Without UIDPLUS the only option is a
+    plain ``EXPUNGE``, which would also remove every other message flagged
+    ``\\Deleted`` in the folder, so that is refused if there are any.
+    """
+    for chunk in _chunks(uids):
+        _delete_chunk(conn, chunk)
+    logger.debug("Deleted %d message(s)", len(uids))
+
+
+def _delete_chunk(conn: imaplib.IMAP4, uids: list[int]) -> None:
+    uid_set = _uid_set(uids)
+    typ, _ = conn.uid("STORE", uid_set, "+FLAGS.SILENT", "(\\Deleted)")
+    if typ != "OK":
+        raise ImapError(f"Could not mark {_describe(uids)} as deleted")
+
+    if "UIDPLUS" in conn.capabilities:
+        typ, _ = conn.uid("EXPUNGE", uid_set)
+    else:
+        others = [u for u in _search_uids(conn, "DELETED") if u not in uids]
+        if others:
+            _ = conn.uid("STORE", uid_set, "-FLAGS.SILENT", "(\\Deleted)")
+            raise ImapError(
+                f"The server does not support UID EXPUNGE and {len(others)} other "
+                + "message(s) in the folder are already marked as deleted; "
+                + "refusing to expunge them too"
+            )
+        typ, _ = conn.expunge()
+    if typ != "OK":
+        raise ImapError(f"Could not expunge {_describe(uids)}")
+
+
+def _chunks(uids: list[int]) -> Iterator[list[int]]:
     for start in range(0, len(uids), FETCH_CHUNK_SIZE):
-        chunk = uids[start : start + FETCH_CHUNK_SIZE]
+        yield uids[start : start + FETCH_CHUNK_SIZE]
+
+
+def _uid_set(uids: list[int]) -> str:
+    return ",".join(map(str, uids))
+
+
+def _describe(uids: list[int]) -> str:
+    if len(uids) == 1:
+        return f"message {uids[0]}"
+    return f"messages {_uid_set(uids)}"
+
+
+def _fetch_messages(conn: imaplib.IMAP4, uids: list[int]) -> list[Message]:
+    messages: list[Message] = []
+    for chunk in _chunks(uids):
         typ, fetched = conn.uid(
             "FETCH",
-            ",".join(map(str, chunk)),
-            "(UID FLAGS INTERNALDATE BODY.PEEK[HEADER.FIELDS (SUBJECT FROM)])",
+            _uid_set(chunk),
+            _SUMMARY_ITEMS,
         )
         if typ != "OK":
             raise ImapError("Fetching messages failed")
         messages.extend(_parse_fetch(fetched))
-    return sorted(messages, key=lambda m: (m.received, m.uid))
+    return messages
 
 
 def _parse_fetch(items: object) -> Iterator[Message]:
@@ -105,6 +245,7 @@ def _parse_fetch(items: object) -> Iterator[Message]:
             logger.warning("Ignoring unparseable FETCH response: %r", prefix)
             continue
         flags = _FLAGS_RE.search(prefix) or _FLAGS_RE.search(trailing)
+        structure = find_bodystructure(prefix) or find_bodystructure(trailing)
         subject, sender = parse_header(header)
         yield Message(
             uid=int(uid[1]),
@@ -112,6 +253,7 @@ def _parse_fetch(items: object) -> Iterator[Message]:
             subject=subject,
             sender=sender,
             unread=flags is not None and b"\\seen" not in flags[1].lower().split(),
+            attachments=attachment_types(structure),
         )
 
 

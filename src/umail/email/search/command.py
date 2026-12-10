@@ -28,13 +28,20 @@ def format_message(message: messages.Message) -> Text:
     The separator is always gray; the fields follow the unread/read colour.
     """
     received = message.received.strftime(DISPLAY_DATE_FORMAT)
+    attachments = (
+        "\nAttachments: "
+        + ", ".join(f"{count} {mime}" for mime, count in message.attachments)
+        if message.attachments
+        else ""
+    )
     return Text.assemble(
         ("---\n", SEPARATOR_STYLE),
         (
             f"UID: {message.uid}\n"
             + f"From: {message.sender}\n"
             + f"Subject: {message.subject}\n"
-            + f"Received: {received}",
+            + f"Received: {received}"
+            + attachments,
             row_style(message),
         ),
     )
@@ -49,13 +56,23 @@ def search(
         Status,
         typer.Option("--status", "-s", help="Which messages to list."),
     ] = Status.UNREAD,
+    limit: Annotated[
+        int | None,
+        typer.Option(
+            "--limit",
+            "-n",
+            min=1,
+            help="Show at most this many messages (the newest ones).",
+            show_default="no limit",
+        ),
+    ] = None,
 ) -> None:
-    """List the messages of a folder, oldest first.
+    """List the messages of a folder, newest first.
 
     Unread messages are shown in green and read messages in gray.
     """
     with cast(AppContext, ctx.obj).imap_session() as conn:
-        found = messages.search_messages(conn, folder, status)
+        found = messages.search_messages(conn, folder, status, limit)
 
     if not found:
         out.print("No messages found.")

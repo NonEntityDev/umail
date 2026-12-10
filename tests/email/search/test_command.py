@@ -32,7 +32,7 @@ class FakeConn:
 @final
 class Recorder:
     def __init__(self) -> None:
-        self.args: list[tuple[str, Status]] = []
+        self.args: list[tuple[str, Status, int | None]] = []
         self.conn = FakeConn()
 
 
@@ -44,9 +44,12 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
         return cast(imaplib.IMAP4, cast(object, rec.conn))
 
     def fake_search(
-        _conn: imaplib.IMAP4, folder: str, status: Status = Status.UNREAD
+        _conn: imaplib.IMAP4,
+        folder: str,
+        status: Status = Status.UNREAD,
+        limit: int | None = None,
     ) -> list[Message]:
-        rec.args.append((folder, status))
+        rec.args.append((folder, status, limit))
         return [
             Message(
                 12,
@@ -75,7 +78,7 @@ def test_defaults_are_inbox_and_unread(tmp_path: Path, recorder: Recorder) -> No
     code, _ = run(tmp_path)
 
     assert code == 0
-    assert recorder.args == [("INBOX", Status.UNREAD)]
+    assert recorder.args == [("INBOX", Status.UNREAD, None)]
     assert recorder.conn.logged_out
 
 
@@ -93,7 +96,27 @@ def test_options_are_passed_through(
     code, _ = run(tmp_path, "--folder", "Work", "--status", option)
 
     assert code == 0
-    assert recorder.args == [("Work", status)]
+    assert recorder.args == [("Work", status, None)]
+
+
+@pytest.mark.parametrize("option", ["--limit", "-n"])
+def test_limit_is_passed_through(
+    tmp_path: Path, recorder: Recorder, option: str
+) -> None:
+    code, _ = run(tmp_path, option, "5")
+
+    assert code == 0
+    assert recorder.args == [("INBOX", Status.UNREAD, 5)]
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "many"])
+def test_limit_must_be_a_positive_integer(
+    tmp_path: Path, recorder: Recorder, value: str
+) -> None:
+    code, _ = run(tmp_path, "--limit", value)
+
+    assert code == 2
+    assert recorder.args == []
 
 
 def test_invalid_status_is_a_usage_error(tmp_path: Path, recorder: Recorder) -> None:
@@ -115,7 +138,10 @@ def test_no_messages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         return cast(imaplib.IMAP4, cast(object, FakeConn()))
 
     def empty(
-        _conn: imaplib.IMAP4, _folder: str, _status: Status = Status.UNREAD
+        _conn: imaplib.IMAP4,
+        _folder: str,
+        _status: Status = Status.UNREAD,
+        _limit: int | None = None,
     ) -> list[Message]:
         return []
 
@@ -135,7 +161,10 @@ def test_imap_error_is_a_clean_error(
         return cast(imaplib.IMAP4, cast(object, FakeConn()))
 
     def boom(
-        _conn: imaplib.IMAP4, folder: str, _status: Status = Status.UNREAD
+        _conn: imaplib.IMAP4,
+        folder: str,
+        _status: Status = Status.UNREAD,
+        _limit: int | None = None,
     ) -> list[Message]:
         raise ImapError(f"Cannot open folder {folder!r}: nope")
 
@@ -172,6 +201,41 @@ def test_output_layout_has_no_blank_lines(tmp_path: Path) -> None:
         "Subject: Second\n"
         "Received: 2026-12-10 08:05\n"
     )
+
+
+def test_attachments_line_is_below_received_and_only_when_there_are_some() -> None:
+    when = datetime(2026, 3, 5, 8, 0)
+    with_files = Message(
+        5,
+        when,
+        "Hi",
+        "a@x.com",
+        unread=True,
+        attachments=(("application/pdf", 1), ("application/zip", 2)),
+    )
+    without = Message(6, when, "Hi", "a@x.com", unread=True)
+
+    lines = format_message(with_files).plain.splitlines()
+    assert lines[-2:] == [
+        "Received: 2026-03-05 08:00",
+        "Attachments: 1 application/pdf, 2 application/zip",
+    ]
+    assert "Attachments" not in format_message(without).plain
+
+
+def test_attachments_line_has_the_same_color_as_the_other_fields() -> None:
+    one = (("application/pdf", 1),)
+    unread = Message(5, datetime(2026, 3, 5), "Hi", "a@x.com", True, one)
+    read = Message(6, datetime(2026, 3, 5), "Hi", "a@x.com", False, one)
+
+    for message, color in ((unread, "green"), (read, "bright_black")):
+        text = format_message(message)
+        field_span = text.spans[-1]
+        assert str(field_span.style) == color
+        assert (
+            "Attachments: 1 application/pdf"
+            in text.plain[field_span.start : field_span.end]
+        )
 
 
 def test_format_message() -> None:
