@@ -3,7 +3,35 @@
 A simple CLI utility to read, reply and forward emails from IMAP accounts.
 
 > Status: early development. Today it can create its configuration file, list
-> the folders of an IMAP account and list the emails of a folder move them to Trash and read them in your editor.
+> the folders of an IMAP account, search emails, move them to Trash or delete
+> them, read them in your editor (as a Markdown note, ready for Obsidian) and
+> write and send new emails. Replying and forwarding are planned.
+
+## Commands at a glance
+
+| Command | What it does |
+| --- | --- |
+| `umail config init [path]` | Create the settings file ([section 1](#1-create-the-settings-file)). |
+| `umail folder list` | List the IMAP folders ([section 3](#3-list-the-imap-folders)). |
+| `umail email search` | List messages, newest first, unread by default ([section 4](#4-search-emails)). |
+| `umail email delete UID...` | Move messages to Trash, or `--hard` delete them ([section 5](#5-delete-emails)). |
+| `umail email read UID` | Open a message in `$EDITOR` and mark it as read ([section 6](#6-read-an-email)). |
+| `umail email new` | Write a Markdown message in `$EDITOR` and send it ([section 7](#7-write-a-new-email)). |
+
+Global option: `-c/--config PATH` (before the command) uses another settings
+file. Set `UMAIL_LOGGING_LEVEL=DEBUG` for diagnostics ([Logging](#logging)). Every
+command has `--help`.
+
+A typical session:
+
+```sh
+umail config init                  # once, then edit ~/.umail.yaml
+umail folder list                  # which folders exist
+umail email search                 # what is unread; note the UIDs
+umail email read 123               # read it (Vim: :w ~/notes/ to keep a copy)
+umail email delete 123             # move it to Trash, after confirming
+umail email new --to ana@x.com --subject "Hello"
+```
 
 ## Install
 
@@ -60,6 +88,11 @@ smtp:
 | `name`, `email` | Your identity for this account. |
 
 There is deliberately no plain-text `password` field.
+
+Replace every placeholder (`Your Name`, `you@example.com`) in **both** sections.
+In particular `smtp.name` and `smtp.email` are the sender of the messages you
+write; `umail email new` refuses to run while `smtp.email` is still
+`you@example.com`.
 
 To use a different file for a single run, put `-c/--config` before the command:
 
@@ -350,6 +383,56 @@ closes. To keep it, save it somewhere else from the editor, for example in Vim
   the server's idle timeout.
 - If the message cannot be converted to Markdown, the command stops with an error
   and suggests `--format raw`.
+
+## 7. Write a new email
+
+```sh
+poetry run python -m umail email new
+poetry run python -m umail email new --to ana@x.com --to bob@x.com --subject "Plans"
+poetry run python -m umail email new --to "ana@x.com, bob@x.com" --cc carol@x.com \
+    --bcc dave@x.com --attach ~/docs/budget.pdf --attach photo.png
+```
+
+`--to`, `--cc`, `--bcc` and `--attach` can be repeated, and address options also
+accept several addresses separated by commas (a comma inside a quoted name, such
+as `"Doe, Jane" <jane@x.com>`, does not split). The editor opens a Markdown note
+with the values filled in:
+
+```markdown
+---
+to:
+  - ana@x.com
+cc: []
+bcc: []
+subject: Plans
+attach: []
+---
+
+Write the **message** here in Markdown.
+```
+
+- `to`, `cc`, `bcc` and `attach` are lists. A single text value (`cc: carol@x.com`)
+  is accepted as a list of one. At least one `to` address is required.
+- Attachments are file paths (`~` is expanded); they must exist and be readable.
+- The sender is the `name` and `email` of the `smtp` section.
+- The message is sent as `multipart/alternative`: your Markdown as the plain text
+  part and its HTML rendering as the second part. Raw HTML you type is shown as
+  text, not interpreted. `Bcc` addresses are only given to the server and are
+  never written in the message headers.
+- If the note has a problem (a bad address, a missing file, no `to`), the editor
+  opens again with your text kept and a `<!-- ERROR: ... -->` line at the top.
+  Closing it without changing anything cancels.
+- When the editor closes, a summary is shown (from, to, cc, bcc, subject,
+  attachments with sizes) and you must answer `y`. The default is no, and there is
+  no option to skip the question. An empty message or an unchanged note cancels.
+- If the server refuses the message, your text is saved to
+  `~/.cache/umail/draft-<date>-<time>.md` (mode `0600`, in a `0700` directory;
+  `$XDG_CACHE_HOME` is honoured) and the path is shown, so a long message is not
+  lost. Copy it back into a new message to try again.
+- No copy is saved in the Sent folder by `umail`; servers such as Gmail and Proton
+  Bridge already do that for mail sent through SMTP.
+- The temporary file follows the same safety rules as `email read`: a private
+  directory, removed when the editor closes (also on Ctrl-C, SIGHUP and SIGTERM).
 
 ## Logging
 

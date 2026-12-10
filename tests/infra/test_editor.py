@@ -9,7 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from umail.infra.editor import EditorError, editor_command, open_in_editor
+from umail.infra.editor import (
+    EditorError,
+    edit_in_editor,
+    editor_command,
+    open_in_editor,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -225,3 +230,49 @@ def test_works_outside_the_main_thread(monkeypatch: pytest.MonkeyPatch) -> None:
     thread.join(timeout=15)
 
     assert errors == []
+
+
+def test_edit_returns_the_saved_content(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(
+        "EDITOR",
+        fake_editor(
+            tmp_path,
+            "import sys\nopen(sys.argv[1], 'ab').write(b'\\nadded')\n",
+        ),
+    )
+
+    assert edit_in_editor(b"start", "new.md") == b"start\nadded"
+
+
+def test_edit_removes_the_file_and_keeps_it_private(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report = tmp_path / "report.txt"
+    monkeypatch.setenv(
+        "EDITOR",
+        fake_editor(
+            tmp_path,
+            "import os, stat, sys\n"
+            + "p = sys.argv[1]\n"
+            + f"open({str(report)!r}, 'w').write(\n"
+            + "    p + '|' + oct(stat.S_IMODE(os.stat(p).st_mode)) + '|'\n"
+            + "    + oct(stat.S_IMODE(os.stat(os.path.dirname(p)).st_mode)))\n",
+        ),
+    )
+
+    _ = edit_in_editor(b"x", "new.md")
+
+    path, file_mode, dir_mode = report.read_text(encoding="utf-8").split("|")
+    assert file_mode == "0o600"
+    assert dir_mode == "0o700"
+    assert not Path(path).exists()
+    assert not Path(path).parent.exists()
+
+
+def test_edit_failing_editor_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("EDITOR", "false")
+
+    with pytest.raises(EditorError, match="exited with status 1"):
+        _ = edit_in_editor(b"x", "new.md")

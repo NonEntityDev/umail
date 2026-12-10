@@ -76,13 +76,26 @@ def open_in_editor(data: bytes, filename: str) -> None:
     too and the process exits with status 128 + the signal number. Only
     SIGKILL, which cannot be caught, leaves the file behind.
     """
+    _ = _run_editor(data, filename, mode=0o400, read_back=False)
+
+
+def edit_in_editor(initial: bytes, filename: str) -> bytes:
+    """Like :func:`open_in_editor`, but the file is writable and is read back.
+
+    Returns the content of the file after the editor exits successfully. The
+    same private directory, cleanup and error rules apply.
+    """
+    return _run_editor(initial, filename, mode=0o600, read_back=True)
+
+
+def _run_editor(data: bytes, filename: str, *, mode: int, read_back: bool) -> bytes:
     argv = editor_command()
     previous_handlers = _catch_termination()
     directory: Path | None = None
     try:
         directory = Path(tempfile.mkdtemp(prefix="umail-"))  # mode 0700
         path = directory / Path(filename).name
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o400)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
         with os.fdopen(fd, "wb") as f:
             _ = f.write(data)
 
@@ -97,6 +110,7 @@ def open_in_editor(data: bytes, filename: str) -> None:
             raise EditorError(f"Cannot run {argv[0]}: {e.strerror}") from e
         if result.returncode != 0:
             raise EditorError(f"{argv[0]} exited with status {result.returncode}")
+        return path.read_bytes() if read_back else b""
     finally:
         if directory is not None:
             shutil.rmtree(directory, ignore_errors=True)
