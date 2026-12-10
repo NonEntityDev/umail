@@ -15,7 +15,12 @@ from umail.imap.client import (
     NotFoundError,
     RefusedError,
 )
-from umail.models import FolderDeletionPlan, FolderInfo, FolderToDelete
+from umail.models import (
+    FolderDeletionPlan,
+    FolderInfo,
+    FolderRenameResult,
+    FolderToDelete,
+)
 from umail.services.connection import Connections
 from umail.services.credentials import Credentials
 from umail.services.folders import FolderService
@@ -208,4 +213,48 @@ def test_delete_failure_of_the_first_folder_says_nothing_was_deleted(
 
     assert str(info.value) == "Cannot delete W/C: in use. Nothing was deleted"
     assert info.value.done == ()
+    assert conn.logouts == 1
+
+
+def test_rename_returns_what_was_done(
+    service: FolderService, conn: Conn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[tuple[str, str]] = []
+
+    def rename(_c: imaplib.IMAP4, source: str, target: str) -> client.FolderRename:
+        seen.append((source, target))
+        return client.FolderRename(source, target, ("Archive",), 2)
+
+    monkeypatch.setattr(client, "rename_folder", rename)
+
+    assert service.rename("Work", "Archive/Jobs") == FolderRenameResult(
+        "Work", "Archive/Jobs", ("Archive",), 2
+    )
+    assert seen == [("Work", "Archive/Jobs")]
+    assert conn.logouts == 1
+
+
+@pytest.mark.parametrize(
+    ("raised", "expected"),
+    [
+        (AlreadyExistsError("exists"), AlreadyExists),
+        (RefusedError("no"), Refused),
+        (NotFoundError("gone"), NotFound),
+        (ImapError("server said no"), ServerError),
+    ],
+)
+def test_rename_failures_are_domain_errors(
+    service: FolderService,
+    conn: Conn,
+    monkeypatch: pytest.MonkeyPatch,
+    raised: ImapError,
+    expected: type[Exception],
+) -> None:
+    def rename(_c: imaplib.IMAP4, _s: str, _t: str) -> client.FolderRename:
+        raise raised
+
+    monkeypatch.setattr(client, "rename_folder", rename)
+
+    with pytest.raises(expected, match=str(raised)):
+        _ = service.rename("A", "B")
     assert conn.logouts == 1

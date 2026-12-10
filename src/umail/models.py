@@ -27,6 +27,18 @@ class FolderToDelete:
 
 
 @dataclass(frozen=True)
+class FolderRenameResult:
+    """A folder renamed or moved; names are written with ``/`` between levels."""
+
+    source: str
+    target: str
+    created: tuple[str, ...]
+    """Missing parents of the target that were created, outermost first."""
+    subfolders: int
+    """How many subfolders moved along with the folder."""
+
+
+@dataclass(frozen=True)
 class FolderDeletionPlan:
     """What deleting a folder would remove, deepest folders first."""
 

@@ -11,7 +11,12 @@ from typer.testing import CliRunner
 from tests.helpers import VALID, write_config
 from umail.cli import app
 from umail.errors import NotFound, PartialFailure
-from umail.models import FolderDeletionPlan, FolderInfo, FolderToDelete
+from umail.models import (
+    FolderDeletionPlan,
+    FolderInfo,
+    FolderRenameResult,
+    FolderToDelete,
+)
 from umail.services import container
 from umail.services.container import Services
 
@@ -35,6 +40,12 @@ class FakeFolders:
     def create(self, path: str) -> tuple[str, ...]:
         self.calls.append(f"create {path}")
         return (path,)
+
+    def rename(self, source: str, target: str) -> FolderRenameResult:
+        self.calls.append(f"rename {source} {target}")
+        if self.plan_error:
+            raise self.plan_error
+        return FolderRenameResult(source, target, (), 0)
 
     def plan_deletion(self, path: str, *, recursive: bool) -> FolderDeletionPlan:
         self.calls.append(f"plan {path} {recursive}")
@@ -129,3 +140,19 @@ def test_partial_failure_shows_what_was_deleted_then_the_error(
     assert "Deleted folder W/C (2 messages)" in stdout
     assert "Deleted folder W (" not in stdout
     assert stderr == "Error: Cannot delete W. Already deleted: W/C\n"
+
+
+def test_rename(tmp_path: Path, fake: FakeFolders) -> None:
+    code, stdout, _ = invoke(tmp_path, "folder", "rename", "Work/A", "Archive/A")
+
+    assert (code, stdout) == (0, "Renamed folder Work/A to Archive/A.\n")
+    assert fake.calls == ["rename Work/A Archive/A"]
+
+
+def test_rename_errors_are_the_error_line(tmp_path: Path, fake: FakeFolders) -> None:
+    fake.plan_error = NotFound("Folder Nope does not exist")
+
+    code, stdout, stderr = invoke(tmp_path, "folder", "rename", "Nope", "X")
+
+    assert (code, stdout) == (1, "")
+    assert stderr == "Error: Folder Nope does not exist\n"

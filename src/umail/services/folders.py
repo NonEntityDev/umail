@@ -5,7 +5,12 @@ from typing import final
 
 from umail.errors import PartialFailure
 from umail.imap import client
-from umail.models import FolderDeletionPlan, FolderInfo, FolderToDelete
+from umail.models import (
+    FolderDeletionPlan,
+    FolderInfo,
+    FolderRenameResult,
+    FolderToDelete,
+)
 from umail.services.connection import Connections
 from umail.services.translate import translate, translated
 
@@ -26,6 +31,17 @@ class FolderService:
         """Create ``path`` and its missing parents; return the names created."""
         with translated(), self._connections.open() as conn:
             return tuple(client.create_folder(conn, path))
+
+    def rename(self, source: str, target: str) -> FolderRenameResult:
+        """Rename or move ``source`` to the new path ``target`` (both with ``/``).
+
+        Subfolders and messages go along; missing parents of ``target`` are created.
+        """
+        with translated(), self._connections.open() as conn:
+            done = client.rename_folder(conn, source, target)
+        return FolderRenameResult(
+            done.source, done.target, tuple(done.created), done.subfolders
+        )
 
     def plan_deletion(self, path: str, *, recursive: bool) -> FolderDeletionPlan:
         """What deleting ``path`` would remove. Changes nothing."""

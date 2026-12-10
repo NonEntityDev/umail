@@ -24,7 +24,7 @@ from tests.helpers import VALID, write_config
 from umail.cli import app
 from umail.config import ServerConfig
 from umail.imap import client, messages
-from umail.imap.client import Folder, FolderToDelete, ImapError
+from umail.imap.client import Folder, FolderRename, FolderToDelete, ImapError
 from umail.imap.messages import Message, Status
 from umail.infra import editor
 from umail.smtp import client as smtp_client
@@ -86,6 +86,9 @@ class World:
         default_factory=lambda: [FolderToDelete("Old", "Old", 42)]
     )
     delete_fails_on: str | None = None
+    rename_result: FolderRename | ImapError = field(
+        default_factory=lambda: FolderRename("Work/Clients", "Archive/Clients", (), 0)
+    )
     trash: str | ImapError = "Trash"
     mark_error: ImapError | None = None
     editor_error: editor.EditorError | None = None
@@ -170,6 +173,12 @@ def install(monkeypatch: pytest.MonkeyPatch, world: World) -> None:
     def open_folder(_conn: imaplib.IMAP4, _folder: str, *, readonly: bool) -> None:
         del readonly
 
+    def rename_folder(_conn: imaplib.IMAP4, source: str, target: str) -> FolderRename:
+        world.log.append(f"rename_folder {source} -> {target}")
+        if isinstance(world.rename_result, ImapError):
+            raise world.rename_result
+        return world.rename_result
+
     def find_trash(_conn: imaplib.IMAP4) -> str:
         if isinstance(world.trash, ImapError):
             raise world.trash
@@ -227,6 +236,7 @@ def install(monkeypatch: pytest.MonkeyPatch, world: World) -> None:
         (client, "find_folder", find_folder),
         (client, "plan_folder_deletion", plan),
         (client, "delete_folder", delete_folder),
+        (client, "rename_folder", rename_folder),
         (messages, "search_messages", search_messages),
         (messages, "get_messages", get_messages),
         (messages, "open_folder", open_folder),

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from tests.golden.harness import World, assert_golden, make_raw, run_scenario
-from umail.imap.client import FolderToDelete, ImapError
+from umail.imap.client import FolderRename, FolderToDelete, ImapError
 from umail.infra.editor import EditorError
 from umail.smtp.client import SendError
 
@@ -93,6 +93,20 @@ def setup_plan_subfolders(world: World) -> None:
 def setup_partial(world: World) -> None:
     setup_plan_tree(world)
     world.delete_fails_on = "Work/Clients"
+
+
+def setup_rename_with_parents(world: World) -> None:
+    world.rename_result = FolderRename(
+        "Work/Clients", "Archive/2026/Clients", ("Archive", "Archive/2026"), 2
+    )
+
+
+def setup_rename_exists(world: World) -> None:
+    world.rename_result = ImapError("Folder Archive/Clients already exists")
+
+
+def setup_rename_refused(world: World) -> None:
+    world.rename_result = ImapError("INBOX cannot be renamed")
 
 
 def setup_move_missing_destination(world: World) -> None:
@@ -203,6 +217,22 @@ SCENARIOS = [
         "folder_delete_partial_failure",
         ("folder", "delete", "Work", "--recursive", "--force"),
         setup=setup_partial,
+    ),
+    Scenario("folder_rename", ("folder", "rename", "Work/Clients", "Archive/Clients")),
+    Scenario(
+        "folder_rename_creating_parents",
+        ("folder", "rename", "Work/Clients", "Archive/2026/Clients"),
+        setup=setup_rename_with_parents,
+    ),
+    Scenario(
+        "folder_rename_target_exists",
+        ("folder", "rename", "Work/Clients", "Archive/Clients"),
+        setup=setup_rename_exists,
+    ),
+    Scenario(
+        "folder_rename_inbox",
+        ("folder", "rename", "INBOX", "Mail"),
+        setup=setup_rename_refused,
     ),
     # email search
     Scenario("search_default", ("email", "search")),

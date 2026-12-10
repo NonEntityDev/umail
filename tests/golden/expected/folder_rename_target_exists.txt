@@ -1,0 +1,8 @@
+exit: 1
+--- stdout ---
+
+--- stderr ---
+Error: Folder Archive/Clients already exists
+
+--- lower layers ---
+rename_folder Work/Clients -> Archive/Clients

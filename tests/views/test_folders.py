@@ -3,7 +3,12 @@ from io import StringIO
 import pytest
 from rich.console import Console
 
-from umail.models import FolderDeletionPlan, FolderInfo, FolderToDelete
+from umail.models import (
+    FolderDeletionPlan,
+    FolderInfo,
+    FolderRenameResult,
+    FolderToDelete,
+)
 from umail.views import folders as view
 
 
@@ -138,4 +143,32 @@ def test_created_folder_names_are_purple(monkeypatch: pytest.MonkeyPatch) -> Non
     assert buffer.getvalue() == (
         "Created folder \x1b[35mWork\x1b[0m\n"
         + "Created folder \x1b[35mWork/Clients\x1b[0m\n"
+    )
+
+
+def test_renamed_names_are_purple_and_subfolders_are_counted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    buffer = StringIO()
+    console = Console(
+        file=buffer, force_terminal=True, color_system="standard", highlight=False
+    )
+    monkeypatch.setattr(view, "out", console)
+
+    view.show_renamed(FolderRenameResult("Work", "Archive/Jobs", ("Archive",), 2))
+
+    assert buffer.getvalue() == (
+        "Created folder \x1b[35mArchive\x1b[0m\n"
+        + "Renamed folder \x1b[35mWork\x1b[0m to \x1b[35mArchive/Jobs\x1b[0m"
+        + " (with 2 subfolders).\n"
+    )
+
+
+def test_renamed_plain_and_singular(capsys: pytest.CaptureFixture[str]) -> None:
+    view.show_renamed(FolderRenameResult("A", "B", (), 0))
+    view.show_renamed(FolderRenameResult("A", "[bold]C[/]", (), 1))
+
+    assert capsys.readouterr().out == (
+        "Renamed folder A to B.\n"
+        + "Renamed folder A to [bold]C[/] (with 1 subfolder).\n"
     )

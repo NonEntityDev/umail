@@ -246,6 +246,114 @@ def delete_folder(conn: imaplib.IMAP4, name: str, shown: str | None = None) -> N
     logger.debug("Deleted folder %s", name)
 
 
+@dataclass(frozen=True)
+class FolderRename:
+    """What :func:`rename_folder` did; all names are written with ``/``."""
+
+    source: str
+    target: str
+    created: tuple[str, ...]
+    """Missing parents of the target that had to be created, outermost first."""
+    subfolders: int
+    """How many subfolders moved along with the folder."""
+
+
+def rename_folder(conn: imaplib.IMAP4, source: str, target: str) -> FolderRename:
+    """Rename (or move) the folder ``source`` to the new path ``target``.
+
+    Both are written with ``/``. Changing the last segment renames the folder,
+    changing the others moves it; its subfolders and messages go with it. Missing
+    parents of ``target`` are created. Subscriptions follow the folders.
+
+    Raises :class:`ImapError` for an invalid name, a missing source, ``INBOX``,
+    special-use folders (also as subfolders), an existing target, the same name,
+    a target inside the source, or a refusal from the server.
+    """
+    segments = target.split("/")
+    if any(_invalid_segment(segment) for segment in segments):
+        raise InvalidNameError(f"Invalid folder name: {target!r}")
+    source_name = find_folder(conn, source, hint=False)
+
+    folders = list_folders(conn)
+    delimiter = next((f.delimiter for f in folders if f.delimiter), "/")
+    for segment in segments:
+        if delimiter in segment:
+            raise InvalidNameError(
+                f"Folder names cannot contain {delimiter!r} on this server: {segment!r}"
+            )
+    target_name = delimiter.join(segments)
+
+    if source_name.casefold() == "inbox":
+        raise RefusedError("INBOX cannot be renamed")
+    below = [f for f in folders if f.name.startswith(source_name + delimiter)]
+    for folder in [*below, *(f for f in folders if f.name == source_name)]:
+        special = [x for x in folder.flags if x.casefold() in SPECIAL_USE_FLAGS]
+        if special:
+            raise RefusedError(
+                f"Folder {_shown(folder.name, delimiter)} is a special folder "
+                + f"({special[0]}) and cannot be renamed"
+            )
+
+    wanted = _canonical(target_name, delimiter)
+    if wanted == _canonical(source_name, delimiter):
+        raise RefusedError(f"Folder {source} is already named {target}")
+    if wanted.startswith(source_name + delimiter):
+        raise RefusedError(f"Folder {source} cannot be moved into itself")
+    existing = {_canonical(f.name, delimiter) for f in folders}
+    if wanted in existing:
+        raise AlreadyExistsError(f"Folder {target} already exists")
+
+    created: list[str] = []
+    for depth in range(1, len(segments)):
+        name = delimiter.join(segments[:depth])
+        if _canonical(name, delimiter) in existing:
+            continue
+        shown = "/".join(segments[:depth])
+        _create(conn, name, shown)
+        created.append(shown)
+
+    _rename(conn, source_name, target_name, source, target)
+    moved = [(source_name, target_name)] + [
+        (f.name, target_name + f.name[len(source_name) :]) for f in below
+    ]
+    for old, new in moved:
+        _move_subscription(
+            conn, old, new, _shown(old, delimiter), _shown(new, delimiter)
+        )
+    return FolderRename(source, target, tuple(created), len(below))
+
+
+def _rename(
+    conn: imaplib.IMAP4, old: str, new: str, shown_old: str, shown_new: str
+) -> None:
+    try:
+        typ, data = conn.rename(quote_mailbox(old), quote_mailbox(new))
+    except imaplib.IMAP4.error as e:
+        raise ImapError(f"Cannot rename {shown_old} to {shown_new}: {e}") from e
+    if typ != "OK":
+        first = cast(object, data[0]) if data else None
+        detail = as_text(first) if first else "unknown error"
+        raise ImapError(f"Cannot rename {shown_old} to {shown_new}: {detail}")
+    logger.debug("Renamed folder %s to %s", old, new)
+
+
+def _move_subscription(
+    conn: imaplib.IMAP4, old: str, new: str, shown_old: str, shown_new: str
+) -> None:
+    """RENAME leaves subscriptions on the old name: move them to the new one."""
+    for command, name, shown in (
+        (conn.unsubscribe, old, shown_old),
+        (conn.subscribe, new, shown_new),
+    ):
+        try:
+            typ, _ = command(quote_mailbox(name))
+        except imaplib.IMAP4.error:
+            typ = "NO"
+        if typ != "OK":
+            verb = "unsubscribe from" if name == old else "subscribe to"
+            logger.warning("Could not %s %s", verb, shown)
+
+
 def _shown(name: str, delimiter: str) -> str:
     return name.replace(delimiter, "/") if delimiter != "/" else name
 

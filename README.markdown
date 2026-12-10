@@ -12,9 +12,10 @@ A simple CLI utility to read, reply and forward emails from IMAP accounts.
 | Command | What it does |
 | --- | --- |
 | `umail config init [path]` | Create the settings file ([section 1](#1-create-the-settings-file)). |
-| `umail folder list` | List the IMAP folders ([section 3](#3-list-create-and-delete-folders)). |
-| `umail folder create PATH` | Create a folder and its missing parents ([section 3](#3-list-create-and-delete-folders)). |
-| `umail folder delete PATH` | Delete a folder and its messages, after confirming ([section 3](#3-list-create-and-delete-folders)). |
+| `umail folder list` | List the IMAP folders ([section 3](#3-list-create-rename-and-delete-folders)). |
+| `umail folder create PATH` | Create a folder and its missing parents ([section 3](#3-list-create-rename-and-delete-folders)). |
+| `umail folder delete PATH` | Delete a folder and its messages, after confirming ([section 3](#3-list-create-rename-and-delete-folders)). |
+| `umail folder rename PATH NEW_PATH` | Rename a folder or move it to another parent, with its subfolders ([section 3](#3-list-create-rename-and-delete-folders)). |
 | `umail email search` | List messages, newest first, unread by default; filter with `--from` ([section 4](#4-search-emails)). |
 | `umail email move UID... FOLDER` | Move messages to another folder ([section 5](#5-delete-and-move-emails)). |
 | `umail email delete UID...` | Move messages to Trash, or `--hard` delete them ([section 5](#5-delete-and-move-emails)). |
@@ -35,7 +36,8 @@ A typical session:
 umail config init                  # once, then edit ~/.umail.yaml
 umail folder list                  # which folders exist
 umail folder create Work/Clients   # make a new one
-umail folder delete Work/Clients   # remove it again, after confirming
+umail folder rename Work/Clients Work/Customers   # change its name
+umail folder delete Work/Customers   # remove it again, after confirming
 umail email search                 # what is unread; note the UIDs
 umail email search --from claro.com.br   # only what a sender wrote
 umail email read 123               # read it (Vim: :w ~/notes/ to keep a copy)
@@ -175,7 +177,7 @@ Notes:
   password itself can always be re-encrypted.
 - Any command that prints the password works, for example `pass show mail/imap`.
 
-## 3. List, create and delete folders
+## 3. List, create, rename and delete folders
 
 ```sh
 poetry run python -m umail folder list
@@ -270,6 +272,41 @@ so move anything you want to keep first with `umail email move`.
 - The message count is read with `STATUS`, without opening the folder, so no
   message is marked as read. The folder is unsubscribed before it is deleted, so
   your mail apps do not keep a dead entry.
+
+### Rename or move a folder
+
+```sh
+poetry run python -m umail folder rename Work/Clients Work/Customers   # rename
+poetry run python -m umail folder rename Work/Clients Archive/Clients  # move
+poetry run python -m umail folder rename Work/Clients Archive/2026/Clients
+```
+
+```
+Renamed folder Work/Clients to Archive/Clients (with 2 subfolders).
+```
+
+The second argument is the **whole new path**. Changing only the last part
+renames the folder; changing the parents moves it. Both are the same operation,
+so one command does both. The folder names are shown in purple.
+
+- The folder **keeps its messages**, and its **subfolders go with it** (the line
+  above says how many). After a move, run `umail email search --folder ...` rather
+  than reuse UIDs you noted before: servers differ in whether they keep them.
+- **Missing parents of the new path are created**, like in `folder create`, and
+  one `Created folder` line is printed for each.
+- Like in `folder create`, write `/` between levels whatever the server uses, and
+  the same names are rejected (empty levels, `.`, `..`, control characters, `*`
+  and `%`).
+- **Refused:** `INBOX`, special folders such as Trash, Sent and Drafts (also when
+  one is a subfolder of the folder you are renaming), a new path that **already
+  exists**, the **same** name, and moving a folder **into itself**
+  (`Work` to `Work/Clients/Work`). Nothing is changed in any of these cases.
+- A server can refuse for its own reasons; its reason is shown, for example
+  `Cannot rename Work to Jobs: [CANNOT] Permission denied`.
+- Subscriptions follow the folder, so mail apps that only show subscribed folders
+  keep showing it.
+- There is **no confirmation**: renaming loses nothing and can be undone by
+  renaming back.
 
 ## 4. Search emails
 

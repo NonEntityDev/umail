@@ -8,7 +8,12 @@ from rich.text import Text
 
 from umail.imap.client import SPECIAL_USE_FLAGS
 from umail.infra.console import err, out
-from umail.models import FolderDeletionPlan, FolderInfo, FolderToDelete
+from umail.models import (
+    FolderDeletionPlan,
+    FolderInfo,
+    FolderRenameResult,
+    FolderToDelete,
+)
 
 SUMMARY_STYLE = "bright_black"
 FOLDER_STYLE = "purple"
@@ -60,6 +65,25 @@ def render_created(name: str) -> Text:
 def show_created(names: Sequence[str]) -> None:
     for name in names:
         out.print(render_created(name), soft_wrap=True)
+
+
+def render_renamed(result: FolderRenameResult) -> Text:
+    text = Text.assemble(
+        "Renamed folder ",
+        (result.source, FOLDER_STYLE),
+        " to ",
+        (result.target, FOLDER_STYLE),
+    )
+    if result.subfolders:
+        noun = "subfolder" if result.subfolders == 1 else "subfolders"
+        text.append(f" (with {result.subfolders} {noun})")
+    text.append(".")
+    return text
+
+
+def show_renamed(result: FolderRenameResult) -> None:
+    show_created(result.created)
+    out.print(render_renamed(result), soft_wrap=True)
 
 
 def _messages(count: int) -> str:
