@@ -2,7 +2,7 @@ exit: 1
 --- stdout ---
 Using mailbox mailbox.
 Deleting emails from INBOX...
-UID Message
+UID Flags Message
 103 Dec, 10th of 2026 - 09:30am
 Newest
 a@x.com

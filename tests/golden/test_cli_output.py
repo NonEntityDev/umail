@@ -69,6 +69,10 @@ def setup_scattered_messages(world: World) -> None:
     }
 
 
+def setup_unsubscribe_header(world: World) -> None:
+    world.raw = b"List-Unsubscribe: <https://x.com/u>\r\n" + make_raw()
+
+
 def setup_no_all_folder(world: World) -> None:
     world.all_folder = ImapError(
         "Could not find the All Mail folder (no folder has the \\All attribute); "
@@ -348,6 +352,13 @@ SCENARIOS = [
         "move_same_folder", ("email", "move", "103", "inbox"), setup=setup_move_same
     ),
     Scenario("move_missing_uid", ("email", "move", "999", "Work")),
+    # email unsubscribe
+    Scenario(
+        "unsubscribe_header",
+        ("email", "unsubscribe", "103", "--folder", "Work"),
+        setup=setup_unsubscribe_header,
+    ),
+    Scenario("unsubscribe_none", ("email", "unsubscribe", "103")),
     # email read
     Scenario("read_frontmatter", ("email", "read", "103")),
     Scenario(

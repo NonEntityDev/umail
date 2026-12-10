@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 FETCH_CHUNK_SIZE = 200
 _SUMMARY_ITEMS = (
     "(UID FLAGS INTERNALDATE BODYSTRUCTURE "
-    + "BODY.PEEK[HEADER.FIELDS (SUBJECT FROM)])"
+    + "BODY.PEEK[HEADER.FIELDS (SUBJECT FROM LIST-UNSUBSCRIBE)])"
 )
 UID_RE = re.compile(rb"\bUID (\d+)")
 _FLAGS_RE = re.compile(rb"\bFLAGS \(([^)]*)\)")
@@ -46,6 +46,8 @@ class Message:
     unread: bool = False
     attachments: tuple[tuple[str, int], ...] = ()
     """Attachments as ``(mime type, count)`` pairs, most frequent first."""
+    unsubscribable: bool = False
+    """Whether it has a ``List-Unsubscribe`` header."""
 
 
 class Status(StrEnum):
@@ -452,6 +454,7 @@ def _parse_fetch(items: object) -> Iterator[Message]:
             sender=sender,
             unread=flags is not None and b"\\seen" not in flags[1].lower().split(),
             attachments=attachment_types(structure),
+            unsubscribable=has_unsubscribe_header(header),
         )
 
 
@@ -466,3 +469,9 @@ def parse_header(raw: bytes) -> tuple[str, str]:
     name, address = parseaddr(header_text(msg, "From"))
     sender = address or " ".join(name.split())
     return subject, sender
+
+
+def has_unsubscribe_header(raw: bytes) -> bool:
+    """Whether raw headers have a ``List-Unsubscribe`` that is not blank."""
+    msg = BytesParser(policy=policy.default).parsebytes(raw, headersonly=True)
+    return bool(str(msg["List-Unsubscribe"] or "").strip())

@@ -5,7 +5,7 @@ from collections.abc import Callable, Generator, Sequence
 from datetime import date, datetime
 
 from rich import box
-from rich.table import Table
+from rich.table import Column, Table
 from rich.text import Text
 
 from umail.infra.console import err, out
@@ -88,9 +88,13 @@ def _where(locations: Sequence[MessageLocation]) -> str:
 
 
 def render_messages(messages: Sequence[MessageSummary]) -> Table:
-    """A table: the UID, then a summary of each message."""
+    """A table: the UID, the flags, then a summary of each message.
+
+    The flag ``U`` marks a message that can be unsubscribed from.
+    """
     table = Table(
         "UID",
+        Column("Flags", justify="center"),
         "Message",
         box=box.SIMPLE_HEAD,
         show_edge=False,
@@ -100,7 +104,11 @@ def render_messages(messages: Sequence[MessageSummary]) -> Table:
     )
     for message in messages:
         uid_style = UID_STYLE if message.unread else READ_ROW_STYLE
-        table.add_row(Text(str(message.uid), style=uid_style), render_summary(message))
+        table.add_row(
+            Text(str(message.uid), style=uid_style),
+            Text("U" if message.unsubscribable else "", style=uid_style),
+            render_summary(message),
+        )
     return table
 
 

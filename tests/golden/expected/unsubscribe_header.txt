@@ -1,0 +1,10 @@
+exit: 0
+--- stdout ---
+Using mailbox mailbox.
+From: patricia@x.com
+Subject: Take a look [now]
+Unsubscribe link (from the List-Unsubscribe header):
+https://x.com/u
+--- stderr ---
+--- lower layers ---
+fetch Work 103

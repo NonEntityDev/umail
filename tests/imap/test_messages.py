@@ -18,6 +18,7 @@ from umail.imap.messages import (
     find_special_folder,
     find_trash_folder,
     get_messages,
+    has_unsubscribe_header,
     mark_answered,
     mark_seen,
     mark_unseen,
@@ -181,6 +182,41 @@ def test_same_timestamp_puts_the_higher_uid_first() -> None:
     result = search_messages(conn_of(fake), "INBOX")
 
     assert [m.uid for m in result] == [2, 1]
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (b"List-Unsubscribe: <https://x.com/u>\r\n\r\n", True),
+        (b"list-unsubscribe: <mailto:u@x.com>\r\n\r\n", True),
+        (b"List-Unsubscribe:\r\n <https://x.com/u>\r\n\r\n", True),
+        (b"List-Unsubscribe: =?bad?q?\xff\xfe <<\r\n\r\n", True),
+        (b"List-Unsubscribe:\r\n\r\n", False),
+        (b"List-Unsubscribe:   \r\n\r\n", False),
+        (b"List-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n\r\n", False),
+        (b"List-Id: <dev.x.com>\r\n\r\n", False),
+        (b"\r\n", False),
+    ],
+)
+def test_has_unsubscribe_header(raw: bytes, expected: bool) -> None:
+    assert has_unsubscribe_header(raw) is expected
+
+
+@pytest.mark.usefixtures("utc")
+def test_search_notes_which_messages_can_be_unsubscribed_from() -> None:
+    fake = FakeConn([1, 2])
+    stamp = "09-Dec-2026 10:00:00 +0000"
+    fake.entries = {
+        1: entry(1, stamp, "List-Unsubscribe: <https://x.com/u>\r\n\r\n"),
+        2: entry(2, stamp, "Subject: plain\r\n\r\n"),
+    }
+
+    found = search_messages(conn_of(fake), "INBOX")
+
+    assert {m.uid: m.unsubscribable for m in found} == {1: True, 2: False}
+    assert "BODY.PEEK[HEADER.FIELDS (SUBJECT FROM LIST-UNSUBSCRIBE)]" in str(
+        fake.calls[2][2]
+    )
 
 
 @pytest.mark.usefixtures("utc")

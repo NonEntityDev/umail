@@ -88,6 +88,7 @@ class World:
                 "Bob <bob@x.com>",
                 False,
                 (("application/pdf", 2), ("application/zip", 1)),
+                unsubscribable=True,
             ),
             Message(101, datetime(2026, 12, 8, 7, 0), "[bold]Old[/]", "c@x.com", False),
         ]

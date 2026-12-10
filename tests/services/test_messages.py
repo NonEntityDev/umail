@@ -26,7 +26,9 @@ from umail.services.messages import MessageService
 
 WHEN = datetime(2026, 12, 10, 9, 30)
 KNOWN = {
-    1: Message(1, WHEN, "One", "a@x.com", True, (("application/pdf", 1),)),
+    1: Message(
+        1, WHEN, "One", "a@x.com", True, (("application/pdf", 1),), unsubscribable=True
+    ),
     2: Message(2, WHEN, "Two", "b@x.com"),
 }
 
@@ -36,7 +38,14 @@ def summary(uid: int, folder: str) -> MessageSummary:
     m = KNOWN[uid]
     places = (MessageLocation(folder),)
     return MessageSummary(
-        m.uid, m.received, m.subject, m.sender, m.unread, m.attachments, places
+        m.uid,
+        m.received,
+        m.subject,
+        m.sender,
+        m.unread,
+        m.attachments,
+        places,
+        m.unsubscribable,
     )
 
 

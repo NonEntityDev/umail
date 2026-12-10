@@ -207,14 +207,14 @@ def _body_text(msg: EmailMessage) -> str:
         part = msg.get_body(preferencelist=(kind,))
         if part is None:
             continue
-        content = _content(part)
+        content = part_text(part)
         text = html_to_text(content) if kind == "html" else normalize_text(content)
         if text.strip():
             return text
     return ""
 
 
-def _content(part: Message[str, str]) -> str:
+def part_text(part: Message[str, str]) -> str:
     try:
         content = cast(object, cast(EmailMessage, part).get_content())
         return content if isinstance(content, str) else ""
