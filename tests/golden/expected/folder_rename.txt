@@ -1,8 +1,6 @@
 exit: 0
 --- stdout ---
 Renamed folder Work/Clients to Archive/Clients.
-
 --- stderr ---
-
 --- lower layers ---
 rename_folder Work/Clients -> Archive/Clients

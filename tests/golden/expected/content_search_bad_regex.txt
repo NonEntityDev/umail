@@ -1,6 +1,4 @@
 exit: 1
 --- stdout ---
-
 --- stderr ---
 Error: Invalid regular expression /(/: missing ), unterminated subpattern at position 0
-

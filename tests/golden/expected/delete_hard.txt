@@ -1,18 +1,13 @@
 exit: 0
 --- stdout ---
 Deleting emails from INBOX...
-
-UID   Message                    
-─────────────────────────────────
-103   Dec, 10th of 2026 - 09:30am
-      Newest                     
-      a@x.com                    
-      On INBOX                   
-
+UID Message
+103 Dec, 10th of 2026 - 09:30am
+Newest
+a@x.com
+On INBOX
 Permanently delete this message? [y/n] (n): Permanently deleted message 103 from INBOX.
-
 --- stderr ---
-
 --- lower layers ---
 get INBOX [103]
 locate INBOX [103]

@@ -1,8 +1,6 @@
 exit: 0
 --- stdout ---
 Saved photos.zip (2.9 KB) to <TMP>/photos.zip
-
 --- stderr ---
-
 --- lower layers ---
 fetch INBOX 103

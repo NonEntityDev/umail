@@ -1,16 +1,12 @@
 exit: 0
 --- stdout ---
 Searching up to 1 emails on Work for "subject:*netflix*"...
-
-UID   Message                    
-─────────────────────────────────
-103   Dec, 10th of 2026 - 09:30am
-      Newest                     
-      a@x.com                    
-      On Work                    
-
+UID Message
+103 Dec, 10th of 2026 - 09:30am
+Newest
+a@x.com
+On Work
 --- stderr ---
-
 --- lower layers ---
 search_content Work field=subject value='*netflix*' limit=1 sort=date desc
 locate Work [103]

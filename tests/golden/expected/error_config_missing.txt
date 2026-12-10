@@ -1,6 +1,4 @@
 exit: 1
 --- stdout ---
-
 --- stderr ---
 Error: Configuration file not found: <TMP>/missing.yaml
-

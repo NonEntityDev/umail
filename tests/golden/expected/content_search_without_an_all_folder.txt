@@ -1,6 +1,4 @@
 exit: 1
 --- stdout ---
-
 --- stderr ---
 Error: Could not find the All Mail folder (no folder has the \All attribute); use --folder to say which folder to search
-

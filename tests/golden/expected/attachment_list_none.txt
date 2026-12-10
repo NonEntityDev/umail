@@ -1,8 +1,6 @@
 exit: 0
 --- stdout ---
 Message 103 has no attachments.
-
 --- stderr ---
-
 --- lower layers ---
 fetch INBOX 103

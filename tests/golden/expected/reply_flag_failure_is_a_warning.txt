@@ -1,21 +1,16 @@
 exit: 0
 --- stdout ---
 Sending email. Please review and confirm.
-
-Field     Value                              
-─────────────────────────────────────────────
-From      Andre Silva <andre@example.com>    
-To        "Ludwig, Patricia" <patricia@x.com>
-Subject   Re: Take a look [now]              
-
-Send this message? [y/n] (n): 
+Field Value
+From Andre Silva <andre@example.com>
+To "Ludwig, Patricia" <patricia@x.com>
+Subject Re: Take a look [now]
+Send this message? [y/n] (n):
 Sending email...
 Message sent to 1 recipient.
-
 --- stderr ---
 Error: Could not mark message 103 as answered
 Warning: the reply was sent, but message 103 could not be marked as answered.
-
 --- lower layers ---
 fetch INBOX 103
 --- editor opened new-message.md ---

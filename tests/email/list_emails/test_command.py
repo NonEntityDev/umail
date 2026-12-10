@@ -6,7 +6,7 @@ from typing import cast, final
 import pytest
 from typer.testing import CliRunner
 
-from tests.helpers import VALID, write_config
+from tests.helpers import VALID, content, write_config
 from umail.cli import app
 from umail.config import ServerConfig
 from umail.imap import client, locate, messages
@@ -248,14 +248,15 @@ def test_imap_error_is_a_clean_error(
 def test_output_is_a_table_of_uid_and_summary(tmp_path: Path) -> None:
     _, output = run(tmp_path)
 
-    lines = [line.rstrip() for line in output.splitlines()]
-    assert lines[0] == "Listing emails on INBOX with status unread..."
-    assert lines[1] == ""
-    assert lines[2].split() == ["UID", "Message"]
-    assert set(lines[3]) == {"─"}
-    assert lines[4].split(None, 1) == ["12", "Dec, 9th of 2026 - 05:30pm"]
-    assert lines[5].strip() == "Hello [world]"
-    assert lines[6].strip() == "jane@example.com"
-    assert lines[7].strip() == "On INBOX"
-    assert lines[8] == ""
-    assert lines[9].split(None, 1) == ["13", "Dec, 10th of 2026 - 08:05am"]
+    assert content(output) == [
+        "Listing emails on INBOX with status unread...",
+        "UID Message",
+        "12 Dec, 9th of 2026 - 05:30pm",
+        "Hello [world]",
+        "jane@example.com",
+        "On INBOX",
+        "13 Dec, 10th of 2026 - 08:05am",
+        "Second",
+        "bob@example.com",
+        "On INBOX",
+    ]

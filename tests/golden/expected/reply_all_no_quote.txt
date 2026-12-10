@@ -1,21 +1,16 @@
 exit: 0
 --- stdout ---
 Sending email. Please review and confirm.
-
-Field     Value                               
-──────────────────────────────────────────────
-From      Andre Silva <andre@example.com>     
-To        "Ludwig, Patricia" <patricia@x.com> 
-Cc        Bob <bob@x.com>, Carol <carol@x.com>
-Subject   Re: Take a look [now]               
-
-Send this message? [y/n] (n): 
+Field Value
+From Andre Silva <andre@example.com>
+To "Ludwig, Patricia" <patricia@x.com>
+Cc Bob <bob@x.com>, Carol <carol@x.com>
+Subject Re: Take a look [now]
+Send this message? [y/n] (n):
 Sending email...
 Message sent to 3 recipients.
 Marked message 103 as answered.
-
 --- stderr ---
-
 --- lower layers ---
 fetch INBOX 103
 --- editor opened new-message.md ---

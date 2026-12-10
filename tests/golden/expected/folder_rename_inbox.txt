@@ -1,8 +1,6 @@
 exit: 1
 --- stdout ---
-
 --- stderr ---
 Error: INBOX cannot be renamed
-
 --- lower layers ---
 rename_folder INBOX -> Mail

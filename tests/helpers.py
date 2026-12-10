@@ -1,5 +1,7 @@
 from pathlib import Path
 
+_RULE_CHARACTERS = set("─━│┃┌┐└┘├┤┬┴┼═ ")
+
 VALID = """\
 imap:
   host: imap.example.com
@@ -25,3 +27,14 @@ def write_config(tmp_path: Path, content: str, mode: int = 0o600) -> Path:
     path.write_text(content, encoding="utf-8")
     path.chmod(mode)
     return path
+
+
+def content(text: str) -> list[str]:
+    """What ``text`` says, without how it is laid out.
+
+    Runs of blanks become one space, and blank lines and lines made only of rule
+    or border characters are dropped. Assert on this, not on columns, padding,
+    borders or spacing.
+    """
+    lines = [" ".join(line.split()) for line in text.splitlines()]
+    return [line for line in lines if line and not set(line) <= _RULE_CHARACTERS]

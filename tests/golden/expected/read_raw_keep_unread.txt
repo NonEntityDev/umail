@@ -1,9 +1,7 @@
 exit: 0
 --- stdout ---
 Message 103 was not marked as read.
-
 --- stderr ---
-
 --- lower layers ---
 fetch INBOX 103
 --- viewed 103.eml ---

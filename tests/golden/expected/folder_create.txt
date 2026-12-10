@@ -1,8 +1,6 @@
 exit: 0
 --- stdout ---
 Created folder Work/New
-
 --- stderr ---
-
 --- lower layers ---
 create_folder Work/New

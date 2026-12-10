@@ -1,19 +1,14 @@
 exit: 1
 --- stdout ---
 Sending email. Please review and confirm.
-
-Field     Value                          
-─────────────────────────────────────────
-From      Andre Silva <andre@example.com>
-To        ana@x.com                      
-Subject   Hello                          
-
-Send this message? [y/n] (n): 
+Field Value
+From Andre Silva <andre@example.com>
+To ana@x.com
+Subject Hello
+Send this message? [y/n] (n):
 Sending email...
-
 --- stderr ---
 Error: Cannot connect to smtp.example.com:587: refused. Your message was saved to <TMP>/cache/umail/draft-<STAMP>.md
-
 --- lower layers ---
 --- editor opened new-message.md ---
 ---

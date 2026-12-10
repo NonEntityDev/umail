@@ -1,20 +1,15 @@
 exit: 0
 --- stdout ---
 Sending email. Please review and confirm.
-
-Field         Value                                        
-───────────────────────────────────────────────────────────
-From          Andre Silva <andre@example.com>              
-To            ana@x.com                                    
-Subject       Fwd: Take a look [now]                       
-Attachments   Budget 2027.pdf (2.0 KB), photos.zip (2.9 KB)
-
-Send this message? [y/n] (n): 
+Field Value
+From Andre Silva <andre@example.com>
+To ana@x.com
+Subject Fwd: Take a look [now]
+Attachments Budget 2027.pdf (2.0 KB), photos.zip (2.9 KB)
+Send this message? [y/n] (n):
 Sending email...
 Message sent to 1 recipient.
-
 --- stderr ---
-
 --- lower layers ---
 fetch INBOX 103
 --- editor opened new-message.md ---

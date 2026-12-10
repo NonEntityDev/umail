@@ -1,16 +1,14 @@
 exit: 0
 --- stdout ---
 Folders to delete, deepest first:
-  Work/Clients/Acme (2 messages)
-  Work/Clients (0 messages)
-  Work (3 messages)
+Work/Clients/Acme (2 messages)
+Work/Clients (0 messages)
+Work (3 messages)
 These messages will be deleted permanently (they do not go to Trash).
 Delete these 3 folders and their 5 messages? [y/n] (n): Deleted folder Work/Clients/Acme (2 messages)
 Deleted folder Work/Clients (0 messages)
 Deleted folder Work (3 messages)
-
 --- stderr ---
-
 --- lower layers ---
 plan_folder_deletion Work recursive=True
 delete_folder Work/Clients/Acme

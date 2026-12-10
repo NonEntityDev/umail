@@ -1,9 +1,7 @@
 exit: 0
 --- stdout ---
 Marked message 103 as read.
-
 --- stderr ---
-
 --- lower layers ---
 fetch INBOX 103
 --- viewed 2026-12-10 Take a look now.md ---

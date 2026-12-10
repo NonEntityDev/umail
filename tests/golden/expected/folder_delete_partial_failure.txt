@@ -1,15 +1,13 @@
 exit: 1
 --- stdout ---
 Folders to delete, deepest first:
-  Work/Clients/Acme (2 messages)
-  Work/Clients (0 messages)
-  Work (3 messages)
+Work/Clients/Acme (2 messages)
+Work/Clients (0 messages)
+Work (3 messages)
 These messages will be deleted permanently (they do not go to Trash).
 Deleted folder Work/Clients/Acme (2 messages)
-
 --- stderr ---
 Error: Cannot delete Work/Clients: [INUSE] Mailbox is in use. Already deleted: Work/Clients/Acme
-
 --- lower layers ---
 plan_folder_deletion Work recursive=True
 delete_folder Work/Clients/Acme

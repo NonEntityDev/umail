@@ -1,6 +1,4 @@
 exit: 1
 --- stdout ---
-
 --- stderr ---
 Error: --no-attachments cannot be used with --as-attachment
-

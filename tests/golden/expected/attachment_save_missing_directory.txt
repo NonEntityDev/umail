@@ -1,8 +1,6 @@
 exit: 1
 --- stdout ---
-
 --- stderr ---
 Error: The directory <TMP>/nope does not exist
-
 --- lower layers ---
 fetch INBOX 103

@@ -10,7 +10,6 @@ from umail.cli import app
 from umail.config import ServerConfig
 from umail.imap import client
 from umail.imap.client import Folder, ImapError
-from umail.views.folders import render_flags as style_flags
 
 runner = CliRunner()
 
@@ -106,15 +105,3 @@ def test_folders_are_sorted_by_name_ascending(
 
     order = [output.index(n) for n in ["Apple", "archive", "Banana", "INBOX", "Trash"]]
     assert order == sorted(order)
-
-
-def test_special_use_flags_are_green_and_others_dim() -> None:
-    text = style_flags(("\\HasNoChildren", "\\Sent", "\\drafts"))
-
-    assert text.plain == "\\HasNoChildren \\Sent \\drafts"
-    styles = {text.plain[s.start : s.end]: str(s.style) for s in text.spans}
-    assert styles == {
-        "\\HasNoChildren": "dim",
-        "\\Sent": "green",
-        "\\drafts": "green",
-    }

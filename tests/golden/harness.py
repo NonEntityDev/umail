@@ -4,6 +4,10 @@ The fakes replace functions of ``umail.imap.client``, ``umail.imap.messages``,
 ``umail.smtp.client`` and ``umail.infra.editor``. Commands (and, after the
 service-layer refactor, services) reach the mailbox only through those, so the
 same scenarios and expected files are valid before and after the refactor.
+
+The expected files record what the program says (the text, in order), not how
+it is laid out: colours never reach them, and runs of blanks, blank lines and
+table rules are dropped, so a change of alignment or borders breaks nothing.
 """
 
 import imaplib
@@ -20,7 +24,7 @@ from typing import cast, final
 import pytest
 from typer.testing import CliRunner
 
-from tests.helpers import VALID, write_config
+from tests.helpers import VALID, content, write_config
 from umail.cli import app
 from umail.config import ServerConfig
 from umail.imap import client, content_search, locate, messages
@@ -364,9 +368,9 @@ def run_scenario(
     parts = [
         f"exit: {result.exit_code}",
         "--- stdout ---",
-        result.stdout,
+        *content(result.stdout),  # what is said, not how it is laid out
         "--- stderr ---",
-        result.stderr,
+        *content(result.stderr),
     ]
     if world.log:
         parts += ["--- lower layers ---", *world.log]

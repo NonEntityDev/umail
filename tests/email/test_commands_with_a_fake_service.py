@@ -10,7 +10,7 @@ from typing import cast, final
 import pytest
 from typer.testing import CliRunner
 
-from tests.helpers import VALID, write_config
+from tests.helpers import VALID, content, write_config
 from umail.cli import app
 from umail.errors import InvalidInput, NotFound, Refused
 from umail.models import (
@@ -118,7 +118,7 @@ def test_list_passes_the_options(tmp_path: Path, fake: FakeMessages) -> None:
     code, stdout, _ = invoke(tmp_path, "list", "-f", "Work", "-s", "all", "-n", "3")
 
     assert code == 0
-    assert stdout.startswith("Listing up to 3 emails on Work with status all...\n")
+    assert content(stdout)[0] == "Listing up to 3 emails on Work with status all..."
     assert "Dec, 10th of 2026 - 09:30am" in stdout
     assert fake.calls == ["list Work all 3 date desc"]
 
@@ -151,9 +151,9 @@ def test_list_date_range_is_passed_and_announced(
     )
 
     assert code == 0
-    assert stdout.startswith(
+    assert content(stdout)[0] == (
         "Listing up to 5 emails on INBOX with status unread, "
-        + "received from 2026-12-01 before 2026-12-10...\n\n"
+        + "received from 2026-12-01 before 2026-12-10..."
     )
     assert fake.calls == [
         "list INBOX unread 5 date desc after=2026-12-01 before=2026-12-10"
@@ -177,8 +177,8 @@ def test_list_one_sided_range(tmp_path: Path, fake: FakeMessages) -> None:
     code, stdout, _ = invoke(tmp_path, "list", "--before", "2026-12-10")
 
     assert code == 0
-    assert stdout.startswith(
-        "Listing emails on INBOX with status unread, received before 2026-12-10...\n"
+    assert content(stdout)[0] == (
+        "Listing emails on INBOX with status unread, received before 2026-12-10..."
     )
     assert fake.calls == ["list INBOX unread None date desc before=2026-12-10"]
 
@@ -207,7 +207,7 @@ def test_delete_confirmed(tmp_path: Path, fake: FakeMessages) -> None:
     code, stdout, _ = invoke(tmp_path, "delete", "7", stdin="y\n")
 
     assert code == 0
-    assert stdout.endswith("Moved message 7 from INBOX to Trash.\n")
+    assert "Moved message 7 from INBOX to Trash." in " ".join(content(stdout))
     assert fake.calls == ["plan INBOX [7] hard=False", "delete Trash"]
 
 
@@ -224,7 +224,7 @@ def test_delete_refusal_is_the_error_line(tmp_path: Path, fake: FakeMessages) ->
 
     code, stdout, stderr = invoke(tmp_path, "delete", "7", "--force")
 
-    assert (code, stdout) == (1, "Deleting emails from INBOX...\n\n")
+    assert (code, content(stdout)) == (1, ["Deleting emails from INBOX..."])
     assert stderr == "Error: The messages are already in 'Trash'\n"
     assert fake.calls == ["plan INBOX [7] hard=False"]
 
@@ -265,7 +265,7 @@ def test_search_announces_the_folder_and_term_then_shows_the_table(
     code, stdout, _ = invoke(tmp_path, "search", "  netflix ")
 
     assert code == 0
-    assert stdout.startswith('Searching emails on All Mail for "netflix"...\n\n')
+    assert content(stdout)[0] == 'Searching emails on All Mail for "netflix"...'
     assert "Dec, 10th of 2026 - 09:30am" in stdout
     assert fake.calls == [
         "prepare '  netflix ' None",
@@ -282,9 +282,9 @@ def test_search_passes_every_option(tmp_path: Path, fake: FakeMessages) -> None:
     )  # fmt: skip
 
     assert code == 0
-    assert stdout.startswith(
+    assert content(stdout)[0] == (
         'Searching up to 5 emails on Work/Clients for "from:andre", '
-        + "received from 2026-12-01 before 2026-12-10...\n\n"
+        + "received from 2026-12-01 before 2026-12-10..."
     )
     assert fake.calls == [
         "prepare 'from:andre' Work/Clients",
@@ -299,7 +299,7 @@ def test_search_with_nothing_found(tmp_path: Path, fake: FakeMessages) -> None:
     code, stdout, _ = invoke(tmp_path, "search", "zzz")
 
     assert code == 0
-    assert stdout.endswith("No messages found.\n")
+    assert content(stdout)[-1] == "No messages found."
 
 
 def test_search_needs_a_term(tmp_path: Path, fake: FakeMessages) -> None:

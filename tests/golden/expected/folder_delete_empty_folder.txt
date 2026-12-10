@@ -1,12 +1,10 @@
 exit: 0
 --- stdout ---
-Folder:   Empty
+Folder: Empty
 Messages: 0
 The folder is empty.
 Delete this folder? [y/n] (n): Deleted folder Empty (0 messages)
-
 --- stderr ---
-
 --- lower layers ---
 plan_folder_deletion Empty recursive=False
 delete_folder Empty

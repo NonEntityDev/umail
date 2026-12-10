@@ -1,8 +1,6 @@
 exit: 1
 --- stdout ---
-
 --- stderr ---
 Error: Folder Work/Clients already exists
-
 --- lower layers ---
 create_folder Work/Clients

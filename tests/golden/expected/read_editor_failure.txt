@@ -1,9 +1,7 @@
 exit: 1
 --- stdout ---
-
 --- stderr ---
 Error: vim exited with status 1. Message 103 was not marked as read.
-
 --- lower layers ---
 fetch INBOX 103
 --- viewed 2026-12-10 Take a look now.md ---

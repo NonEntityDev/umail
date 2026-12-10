@@ -5,12 +5,9 @@ from umail.cli import app
 runner = CliRunner()
 
 
-def test_email_without_subcommand_shows_help() -> None:
+def test_email_without_subcommand_shows_the_commands() -> None:
     result = runner.invoke(app, ["email"])
 
-    commands = [
-        line.split()[1] for line in result.output.splitlines() if line.startswith("│ ")
-    ]
-    assert "list" in commands
-    assert "search" in commands
+    words = set(result.output.split())
+    assert {"list", "search", "read", "new", "move", "delete"} <= words
     assert "Work with email messages" in result.output

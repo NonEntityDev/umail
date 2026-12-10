@@ -1,8 +1,6 @@
 exit: 1
 --- stdout ---
-
 --- stderr ---
 Error: Folder Work has subfolders: Work/Clients; use --recursive to delete them too
-
 --- lower layers ---
 plan_folder_deletion Work recursive=False

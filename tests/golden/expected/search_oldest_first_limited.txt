@@ -1,16 +1,12 @@
 exit: 0
 --- stdout ---
 Listing up to 1 emails on INBOX with status unread...
-
-UID   Message                    
-─────────────────────────────────
-103   Dec, 10th of 2026 - 09:30am
-      Newest                     
-      a@x.com                    
-      On INBOX                   
-
+UID Message
+103 Dec, 10th of 2026 - 09:30am
+Newest
+a@x.com
+On INBOX
 --- stderr ---
-
 --- lower layers ---
 search INBOX unread limit=1 sort=date asc
 locate INBOX [103]

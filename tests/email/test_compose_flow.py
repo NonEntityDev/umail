@@ -9,6 +9,7 @@ from typing import cast, final
 
 import pytest
 
+from tests.helpers import content
 from umail.compose.draft import Draft
 from umail.email.compose_flow import compose_and_send, with_options
 from umail.errors import InvalidInput, MailboxError, Refused, SendFailed
@@ -110,7 +111,7 @@ def test_declining_sends_nothing(
     compose_and_send(services, BLANK, on_sent=lambda: done.append("x"))
 
     assert outbox.sent == [] and done == []
-    assert capsys.readouterr().out.endswith("Message not sent.\n")
+    assert "Message not sent." in content(capsys.readouterr().out)[-1]
 
 
 def test_an_unchanged_note_cancels(

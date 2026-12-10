@@ -1,12 +1,11 @@
 import contextlib
 from collections.abc import Generator
-from io import StringIO
 from pathlib import Path
 from typing import final
 
 import pytest
-from rich.console import Console
 
+from tests.helpers import content
 from umail.compose.draft import Draft, MemoryAttachment
 from umail.models import Identity, SendReceipt
 from umail.views import compose as view
@@ -22,48 +21,20 @@ DRAFT = Draft(
 )
 
 
-def coloured(monkeypatch: pytest.MonkeyPatch) -> StringIO:
-    buffer = StringIO()
-    console = Console(
-        file=buffer, force_terminal=True, color_system="standard", highlight=False
-    )
-    monkeypatch.setattr(view, "out", console)
-    return buffer
-
-
-def test_summary_is_a_table_in_the_order_from_to_cc_bcc_subject_attachments(
+def test_summary_lists_the_fields_in_the_order_from_to_cc_bcc_subject_attachments(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     view.show_send_summary(ME, DRAFT, [("report.pdf", 2048)])
 
-    lines = [" ".join(line.split()) for line in capsys.readouterr().out.splitlines()]
-    assert lines[0] == "Field Value"
-    assert set(lines[1]) == {"─"}
-    assert lines[2:] == [
+    assert content(capsys.readouterr().out) == [
+        "Field Value",
         "From Andre [x] <andre@example.com>",
         "To ana@x.com, Ben <ben@x.com>",
         "Cc carol@x.com",
         "Bcc eve@x.com",
         "Subject Hi [b]",
         "Attachments report.pdf (2.0 KB)",
-        "",  # a blank line before the confirmation prompt
     ]
-
-
-def test_summary_colours(monkeypatch: pytest.MonkeyPatch) -> None:
-    buffer = coloured(monkeypatch)
-
-    view.show_send_summary(ME, DRAFT, [("report.pdf", 2048)])
-
-    shown = buffer.getvalue()
-    assert "\x1b[35mFrom" in shown  # purple
-    assert "\x1b[33mTo" in shown  # yellow
-    assert "\x1b[36mCc" in shown  # cyan
-    assert "\x1b[31mBcc" in shown  # red
-    assert "\x1b[32mSubject" in shown  # green, as in the search
-    assert "\x1b[90mAttachments" in shown  # gray
-    assert "\x1b[31meve@x.com" in shown
-    assert "\x1b[32mHi [b]" in shown
 
 
 def test_summary_omits_empty_fields_and_marks_a_missing_subject(
@@ -73,12 +44,11 @@ def test_summary_omits_empty_fields_and_marks_a_missing_subject(
 
     view.show_send_summary(ME, bare, [])
 
-    lines = [" ".join(line.split()) for line in capsys.readouterr().out.splitlines()]
-    assert lines[2:] == [
+    assert content(capsys.readouterr().out) == [
+        "Field Value",
         "From Andre [x] <andre@example.com>",
         "To a@x.com",
         "Subject (no subject)",
-        "",
     ]
 
 
@@ -97,13 +67,15 @@ def test_summary_shows_forwarded_attachments(
 
     view.show_send_summary(ME, forwarded, [("m.eml", 3)])
 
-    assert "Attachments m.eml (3 B)" in " ".join(capsys.readouterr().out.split())
+    assert "Attachments m.eml (3 B)" in content(capsys.readouterr().out)
 
 
 def test_review_intro(capsys: pytest.CaptureFixture[str]) -> None:
     view.show_review_intro()
 
-    assert capsys.readouterr().out == "Sending email. Please review and confirm.\n\n"
+    assert content(capsys.readouterr().out) == [
+        "Sending email. Please review and confirm."
+    ]
 
 
 def test_sending_without_a_terminal_prints_a_plain_line(
@@ -112,7 +84,7 @@ def test_sending_without_a_terminal_prints_a_plain_line(
     with view.sending():
         pass
 
-    assert capsys.readouterr().out == "\nSending email...\n"
+    assert content(capsys.readouterr().out) == ["Sending email..."]
 
 
 @final
@@ -125,16 +97,19 @@ class StubConsole:
         self.events: list[str] = []
 
     def print(self, *args: object) -> None:
-        self.events.append("blank" if not args else "print")
+        del args
 
     @contextlib.contextmanager
     def status(self, message: str, *, spinner: str) -> Generator[None]:
-        self.events.append(f"start {message} {spinner}")
-        yield
-        self.events.append("stop")
+        del spinner
+        self.events.append(f"start {message}")
+        try:
+            yield
+        finally:
+            self.events.append("stop")
 
 
-def test_sending_on_a_terminal_shows_a_spinner_after_a_blank_line(
+def test_sending_on_a_terminal_shows_a_status_while_it_runs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     stub = StubConsole()
@@ -143,27 +118,29 @@ def test_sending_on_a_terminal_shows_a_spinner_after_a_blank_line(
     with view.sending():
         stub.events.append("sending")
 
-    assert stub.events == ["blank", "start Sending email... dots", "sending", "stop"]
+    assert stub.events == ["start Sending email...", "sending", "stop"]
 
 
-def test_sending_stops_the_spinner_when_the_send_fails(
+def test_sending_takes_the_status_down_when_the_send_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    buffer = coloured(monkeypatch)
+    stub = StubConsole()
+    monkeypatch.setattr(view, "out", stub)
 
     with pytest.raises(RuntimeError), view.sending():
         raise RuntimeError("boom")
 
-    assert "\x1b[?25h" in buffer.getvalue()  # the cursor is shown again
+    assert stub.events[-1] == "stop"
 
 
 def test_sent_counts_recipients(capsys: pytest.CaptureFixture[str]) -> None:
     view.show_sent(SendReceipt(("a@x.com",)))
     view.show_sent(SendReceipt(("a@x.com", "b@x.com")))
 
-    assert capsys.readouterr().out == (
-        "Message sent to 1 recipient.\nMessage sent to 2 recipients.\n"
-    )
+    assert content(capsys.readouterr().out) == [
+        "Message sent to 1 recipient.",
+        "Message sent to 2 recipients.",
+    ]
 
 
 def test_simple_messages(capsys: pytest.CaptureFixture[str]) -> None:
@@ -172,12 +149,12 @@ def test_simple_messages(capsys: pytest.CaptureFixture[str]) -> None:
     view.show_empty_message()
     view.show_marked_answered(7)
 
-    assert capsys.readouterr().out == (
-        "Message not sent.\n"
-        + "Nothing to send: the message was not changed.\n"
-        + "Nothing to send: the message is empty.\n"
-        + "Marked message 7 as answered.\n"
-    )
+    assert content(capsys.readouterr().out) == [
+        "Message not sent.",
+        "Nothing to send: the message was not changed.",
+        "Nothing to send: the message is empty.",
+        "Marked message 7 as answered.",
+    ]
 
 
 def test_warnings_go_to_stderr_and_are_literal(

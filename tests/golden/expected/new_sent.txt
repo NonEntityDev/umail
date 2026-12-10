@@ -1,21 +1,16 @@
 exit: 0
 --- stdout ---
 Sending email. Please review and confirm.
-
-Field     Value                          
-─────────────────────────────────────────
-From      Andre Silva <andre@example.com>
-To        ana@x.com                      
-Cc        bob@x.com                      
-Bcc       eve@x.com                      
-Subject   Hello                          
-
-Send this message? [y/n] (n): 
+Field Value
+From Andre Silva <andre@example.com>
+To ana@x.com
+Cc bob@x.com
+Bcc eve@x.com
+Subject Hello
+Send this message? [y/n] (n):
 Sending email...
 Message sent to 3 recipients.
-
 --- stderr ---
-
 --- lower layers ---
 --- editor opened new-message.md ---
 ---

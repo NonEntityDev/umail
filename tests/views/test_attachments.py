@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers import content
 from umail.models import AttachmentContent, AttachmentInfo
 from umail.views import attachments as view
 
@@ -12,28 +13,24 @@ UNKNOWN = AttachmentInfo(2, "x.bin", "application/octet-stream", None)
 def test_none(capsys: pytest.CaptureFixture[str]) -> None:
     view.show_attachments(9, ())
 
-    assert capsys.readouterr().out == "Message 9 has no attachments.\n"
+    assert content(capsys.readouterr().out) == ["Message 9 has no attachments."]
 
 
-def test_table(capsys: pytest.CaptureFixture[str]) -> None:
+def test_attachments_are_listed_with_number_name_size_and_type(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     view.show_attachments(9, (PDF, UNKNOWN))
 
-    lines = capsys.readouterr().out.splitlines()
-    assert lines[0].split() == ["#", "Name", "Size", "Type"]
-    assert lines[1].split() == [
-        "1",
-        "Budget",
-        "[2027].pdf",
-        "2.0",
-        "KB",
-        "application/pdf",
+    assert content(capsys.readouterr().out) == [
+        "# Name Size Type",
+        "1 Budget [2027].pdf 2.0 KB application/pdf",
+        "2 x.bin - application/octet-stream",
     ]
-    assert lines[2].split() == ["2", "x.bin", "-", "application/octet-stream"]
 
 
 def test_saved(capsys: pytest.CaptureFixture[str]) -> None:
     view.show_saved(AttachmentContent(PDF, b"x" * 2048), Path("/out/a.pdf"))
 
-    assert capsys.readouterr().out == (
-        "Saved Budget [2027].pdf (2.0 KB) to /out/a.pdf\n"
-    )
+    assert content(capsys.readouterr().out) == [
+        "Saved Budget [2027].pdf (2.0 KB) to /out/a.pdf"
+    ]

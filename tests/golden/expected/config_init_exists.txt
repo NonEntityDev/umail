@@ -1,6 +1,4 @@
 exit: 1
 --- stdout ---
-
 --- stderr ---
 Error: <TMP>/umail.yaml already exists (use --force to overwrite)
-

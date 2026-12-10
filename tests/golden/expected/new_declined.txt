@@ -1,17 +1,12 @@
 exit: 0
 --- stdout ---
 Sending email. Please review and confirm.
-
-Field     Value                          
-─────────────────────────────────────────
-From      Andre Silva <andre@example.com>
-To        ana@x.com                      
-Subject   Hello                          
-
+Field Value
+From Andre Silva <andre@example.com>
+To ana@x.com
+Subject Hello
 Send this message? [y/n] (n): Message not sent.
-
 --- stderr ---
-
 --- lower layers ---
 --- editor opened new-message.md ---
 ---

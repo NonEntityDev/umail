@@ -1006,12 +1006,19 @@ the service, DTOs for the view. See `src/umail/folder/` for an example.
 
 `tests/golden/` runs every command through the real CLI with only the IMAP,
 SMTP and editor functions faked, and compares stdout, stderr and the exit code
-with `tests/golden/expected/*.txt`. A difference there means the output changed.
-If the change is intended, regenerate the files and review the diff:
+with `tests/golden/expected/*.txt`. A difference there means what the program
+says changed. If the change is intended, regenerate the files and review the diff:
 
 ```sh
 UMAIL_UPDATE_GOLDEN=1 poetry run pytest tests/golden
 ```
+
+**Tests do not check the layout.** Colours, alignment, table rules and borders,
+column widths and blank lines are presentation, and are free to change. The
+golden files, and the tests of views and commands, compare only the text, in
+order, with runs of blanks collapsed and blank and rule-only lines dropped
+(`content()` in `tests/helpers.py`). When you add a test for output, use it and
+assert on what is said, not on how it is arranged.
 
 ## License
 

@@ -6,7 +6,7 @@ from typing import cast, final
 import pytest
 from typer.testing import CliRunner
 
-from tests.helpers import VALID, write_config
+from tests.helpers import VALID, content, write_config
 from umail.cli import app
 from umail.imap import client, messages
 from umail.imap.client import ImapError
@@ -81,20 +81,12 @@ def test_lists_name_size_and_type(
     code, output = run(tmp_path, "123")
 
     assert code == 0
-    lines = [line.split() for line in output.splitlines()]
-    assert lines[0] == ["#", "Name", "Size", "Type"]
-    assert lines[1] == ["1", "Budget", "2027.pdf", "19.5", "KB", "application/pdf"]
-    assert lines[2] == ["2", "photos.zip", "2.9", "MB", "application/zip"]
-    assert lines[3] == ["3", "tiny.txt", "2", "B", "text/plain"]
-
-
-@pytest.mark.usefixtures("fetched")
-def test_table_has_no_borders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    serve(monkeypatch, message(("a.txt", b"x", "text", "plain")))
-
-    _, output = run(tmp_path, "1")
-
-    assert not any(c in output for c in "│┃─━┌┐└┘|+-")
+    assert content(output) == [
+        "# Name Size Type",
+        "1 Budget 2027.pdf 19.5 KB application/pdf",
+        "2 photos.zip 2.9 MB application/zip",
+        "3 tiny.txt 2 B text/plain",
+    ]
 
 
 @pytest.mark.usefixtures("fetched")

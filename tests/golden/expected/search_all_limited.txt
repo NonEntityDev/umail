@@ -1,22 +1,17 @@
 exit: 0
 --- stdout ---
 Listing up to 2 emails on INBOX with status all...
-
-UID   Message                                          
-───────────────────────────────────────────────────────
-103   Dec, 10th of 2026 - 09:30am                      
-      Newest                                           
-      a@x.com                                          
-      On INBOX                                         
-                                                       
-102   Dec, 9th of 2026 - 06:05pm                       
-      With files                                       
-      Bob <bob@x.com>                                  
-      Attachments: 2 application/pdf, 1 application/zip
-      On INBOX                                         
-
+UID Message
+103 Dec, 10th of 2026 - 09:30am
+Newest
+a@x.com
+On INBOX
+102 Dec, 9th of 2026 - 06:05pm
+With files
+Bob <bob@x.com>
+Attachments: 2 application/pdf, 1 application/zip
+On INBOX
 --- stderr ---
-
 --- lower layers ---
 search INBOX all limit=2 sort=date desc
 locate INBOX [103, 102]

@@ -1,6 +1,4 @@
 exit: 0
 --- stdout ---
 Created <TMP>/umail.yaml. Edit it to set your servers and password commands.
-
 --- stderr ---
-
