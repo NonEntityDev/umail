@@ -76,9 +76,9 @@ def list_folders(conn: imaplib.IMAP4) -> list[Folder]:
             continue
         # A name sent as an IMAP literal arrives as a (header, name) tuple.
         if isinstance(item, tuple):
-            line = f'{_text(item[0]).rsplit(" {", 1)[0]} "{_text(item[1])}"'
+            line = f'{as_text(item[0]).rsplit(" {", 1)[0]} "{as_text(item[1])}"'
         else:
-            line = _text(item)
+            line = as_text(item)
         folder = parse_list_line(line)
         if folder is not None:
             folders.append(folder)
@@ -117,7 +117,35 @@ def decode_modified_utf7(value: str) -> str:
     return _UTF7_RE.sub(replace, value)
 
 
-def _text(value: object) -> str:
+def encode_modified_utf7(value: str) -> str:
+    """Encode a mailbox name as IMAP modified UTF-7 (RFC 3501)."""
+    out: list[str] = []
+    pending: list[str] = []
+
+    def flush() -> None:
+        if pending:
+            raw = "".join(pending).encode("utf-16-be")
+            encoded = base64.b64encode(raw).decode("ascii").rstrip("=")
+            out.append("&" + encoded.replace("/", ",") + "-")
+            pending.clear()
+
+    for char in value:
+        if 0x20 <= ord(char) <= 0x7E:
+            flush()
+            out.append("&-" if char == "&" else char)
+        else:
+            pending.append(char)
+    flush()
+    return "".join(out)
+
+
+def quote_mailbox(name: str) -> str:
+    """Encode and quote a folder name for use as an IMAP command argument."""
+    encoded = encode_modified_utf7(name)
+    return '"' + encoded.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def as_text(value: object) -> str:
     if isinstance(value, bytes):
         return value.decode("utf-8", errors="replace")
     return str(value)

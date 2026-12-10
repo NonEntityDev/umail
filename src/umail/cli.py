@@ -9,6 +9,7 @@ import typer
 from umail.config import DEFAULT_CONFIG_PATH
 from umail.config import command as config
 from umail.context import AppContext
+from umail.email import command as email
 from umail.folder import command as folder
 
 logger = logging.getLogger(__name__)
@@ -35,4 +36,5 @@ def main(
 
 
 config.register(app)
+email.register(app)
 folder.register(app)

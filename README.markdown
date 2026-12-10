@@ -2,8 +2,8 @@
 
 A simple CLI utility to read, reply and forward emails from IMAP accounts.
 
-> Status: early development. Today it can create its configuration file and
-> list the folders of an IMAP account.
+> Status: early development. Today it can create its configuration file, list
+> the folders of an IMAP account and search a folder for recent emails.
 
 ## Install
 
@@ -140,6 +140,42 @@ flags. Folder names are decoded, so `Entrada &AOc-&APU-es` shows as
 
 Errors such as a wrong host, a failed login or a failing password command are
 shown as a single `Error: ...` line with exit code 1.
+
+## 4. Search emails
+
+```sh
+poetry run python -m umail email search                          # INBOX, since yesterday
+poetry run python -m umail email search --folder "Work" --after 2026-12-01
+poetry run python -m umail email search --unread                 # only unread messages
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `-f/--folder` | `INBOX` | Folder to search. Use the names shown by `folder list`. |
+| `-a/--after` | yesterday | Only messages received **on or after** this date (`YYYY-MM-DD`). |
+| `-u/--unread` | off | Only unread messages (those without the IMAP `\Seen` flag). |
+
+The output has one line per message, oldest first, with these columns:
+
+| Column | Meaning |
+| --- | --- |
+| `Received` | The day the server received it, in your local time, as `Dec 5`. |
+| `UID` | The message's unique id in that folder (see below). |
+| `Subject` | The subject, with encoded words decoded. |
+| `From` | The sender's address cut at the `@` (`jane@example.com` shows as `jane`). |
+
+Unread messages are shown in **green** (the whole line) and read messages in
+gray. When the output is piped or redirected the colours are dropped.
+
+The date filter works on whole days, because that is what IMAP supports, and the
+day boundaries are the server's. The folder is opened read-only, so searching
+never marks anything as read.
+
+**Message ids.** The `UID` is the identifier to use for a message: it is unique
+inside a folder and is not reused, unlike the sequence number, which shifts when
+mail is deleted. A message is therefore identified by its folder plus its UID.
+The `Message-ID` header is also unique, but it is not guaranteed to be present
+and the server cannot use it as a key.
 
 ## Logging
 

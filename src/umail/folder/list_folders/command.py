@@ -1,14 +1,12 @@
 """``umail folder list``: list the IMAP folders of the account."""
 
-import contextlib
 from typing import cast
 
 import typer
 from rich.table import Table
 from rich.text import Text
 
-from umail.config import ConfigError, resolve_password
-from umail.context import AppContext, fail
+from umail.context import AppContext
 from umail.imap import client
 from umail.infra.console import out
 
@@ -40,21 +38,8 @@ def style_flags(flags: tuple[str, ...]) -> Text:
 
 def list_folders(ctx: typer.Context) -> None:
     """List the folders of the IMAP account."""
-    config = cast(AppContext, ctx.obj).load_config()
-    try:
-        password = resolve_password(config.imap)
-    except ConfigError as e:
-        fail(str(e))
-
-    try:
-        conn = client.connect(config.imap, password)
-        try:
-            folders = client.list_folders(conn)
-        finally:
-            with contextlib.suppress(Exception):
-                _ = conn.logout()
-    except client.ImapError as e:
-        fail(str(e))
+    with cast(AppContext, ctx.obj).imap_session() as conn:
+        folders = client.list_folders(conn)
 
     if not folders:
         out.print("No folders found.")
