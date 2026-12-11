@@ -1117,7 +1117,7 @@ opens.
 Using mailbox mailbox.
 
 [1/3] UID 482 · Alice <alice@x.com> · Quarterly report
-(r)eply  (f)orward  (m)ove  s(p)am  (d)elete  (s)kip  (q)uit
+(r)eply  (f)orward  (m)ove  s(p)am  (d)elete  (u)nsubscribe  (s)kip  (q)uit
 >
 ```
 
@@ -1130,6 +1130,7 @@ Type the letter and press Enter.
 | `m` | Move to a folder: type any part of its name. One match moves at once; several are numbered; `?` lists them all; an empty line goes back. |
 | `p` | Move to the Junk (spam) folder, without asking. |
 | `d` | Move to Trash, without asking. The workflow never deletes permanently. |
+| `u` | Show the unsubscribe link, as `email unsubscribe` does, and return to the same choices, so you can still delete or move the message. Nothing is opened or sent, and the message stays unread. |
 | `s` | Skip to the next message. |
 | `q` | End the session (Ctrl-C at the menu does the same). |
 

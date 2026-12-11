@@ -7,7 +7,7 @@ from tests.email.workflow.support import MENU, folder, log, run, said, world
 from tests.golden.harness import World, make_raw
 from umail.imap.client import ImapError
 from umail.infra.editor import EditorError
-from umail.render import markdown
+from umail.render import markdown, unsubscribe
 from umail.smtp.client import SendError
 
 pytestmark = pytest.mark.usefixtures("utc")
@@ -616,3 +616,62 @@ def test_leaving_the_attach_prompt_returns_to_the_menu(
     assert ASK in said(output)
     assert "Stopped." in said(output)
     assert log(state, "--- editor opened", "mark_seen", "--- sent") == []
+
+
+LINK = "https://news.example.com/unsubscribe?id=7"
+
+
+def subscribed() -> bytes:
+    return b"List-Unsubscribe: <" + LINK.encode() + b">\r\n" + make_raw()
+
+
+@pytest.mark.parametrize("key", ["u", "U"])
+def test_unsubscribe_shows_the_link_and_keeps_the_message(
+    key: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+    state.raw = subscribed()
+
+    output = run(monkeypatch, tmp_path, state, f"{key}\nq\n")
+
+    assert output.startswith("exit: 0")
+    assert LINK in said(output)
+    assert said(output).count(MENU) == 2
+    assert log(state, *READ_STATE) == []
+    assert "Stopped." in said(output)
+
+
+def test_the_message_can_be_deleted_after_unsubscribe(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = world()
+    state.raw = subscribed()
+    state.find_result = "Trash"
+
+    _ = run(monkeypatch, tmp_path, state, "u\nd\nq\n")
+
+    assert log(state, *READ_STATE) == ["mark_seen INBOX 103", "move [103] -> Trash"]
+
+
+def test_unsubscribe_without_a_link_says_so_and_returns(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    output = run(monkeypatch, tmp_path, world(), "u\nq\n")
+
+    assert "No unsubscribe link found in message 103." in said(output)
+    assert said(output).count(MENU) == 2
+
+
+def test_a_failed_unsubscribe_search_returns_to_the_menu(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def broken(*_args: object, **_kwargs: object) -> None:
+        raise ValueError("bad header")
+
+    monkeypatch.setattr(unsubscribe, "_header_links", broken)
+
+    output = run(monkeypatch, tmp_path, world(), "u\nq\n")
+
+    assert output.startswith("exit: 0")
+    assert "Could not read message 103 (bad header)" in said(output)
+    assert said(output).count(MENU) == 2

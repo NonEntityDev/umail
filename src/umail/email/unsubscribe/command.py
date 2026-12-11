@@ -6,9 +6,7 @@ import typer
 
 from umail.boundary import handled
 from umail.context import AppContext
-from umail.errors import InvalidInput
-from umail.render.unsubscribe import find_unsubscribe
-from umail.views import unsubscribe as view
+from umail.email.unsubscribe_flow import show_unsubscribe_link
 from umail.views.mailbox import show_mailbox
 
 
@@ -30,12 +28,7 @@ def unsubscribe(
     """
     services = cast(AppContext, ctx.obj).services()
     show_mailbox(services.credentials.config().mailbox)
-    raw = services.messages.fetch(folder, uid).data
-    try:
-        found = find_unsubscribe(raw, uid=uid)
-    except Exception as e:  # untrusted input must never crash the command
-        raise InvalidInput(f"Could not read message {uid} ({e})") from e
-    view.show_unsubscribe(found)
+    show_unsubscribe_link(services, folder, uid)
 
 
 def register(app: typer.Typer) -> None:

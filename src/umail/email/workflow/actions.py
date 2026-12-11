@@ -13,6 +13,7 @@ from umail.compose.draft import Draft, DraftError, check_attachment
 from umail.email.compose_flow import Outcome, with_options
 from umail.email.forward_flow import send_forward
 from umail.email.reply_flow import send_reply
+from umail.email.unsubscribe_flow import show_unsubscribe_link
 from umail.errors import MailboxError, Refused
 from umail.models import MessageSummary
 from umail.prompts import ask, ask_path
@@ -63,6 +64,12 @@ def delete(session: Session, message: MessageSummary) -> bool:
 
 def spam(session: Session, message: MessageSummary) -> bool:
     return _move_to_special(session, message.uid, "\\Junk", "Junk")
+
+
+def unsubscribe(session: Session, message: MessageSummary) -> bool:
+    """Show the unsubscribe link; the message stays, for another action."""
+    show_unsubscribe_link(session.services, session.folder, message.uid)
+    return False
 
 
 def move(session: Session, message: MessageSummary) -> bool:

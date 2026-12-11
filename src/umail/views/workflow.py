@@ -8,7 +8,7 @@ from umail.infra.console import err, out
 from umail.models import MessageSummary
 
 POSITION_STYLE = "cyan"
-MENU = "(r)eply  (f)orward  (m)ove  s(p)am  (d)elete  (s)kip  (q)uit"
+MENU = "(r)eply  (f)orward  (m)ove  s(p)am  (d)elete  (u)nsubscribe  (s)kip  (q)uit"
 
 
 def _plain(text: str) -> str:

@@ -21,6 +21,7 @@ ACTIONS: dict[str, actions.Action] = {
     "m": actions.move,
     "d": actions.delete,
     "p": actions.spam,
+    "u": actions.unsubscribe,
 }
 
 
@@ -45,8 +46,9 @@ def workflow(
 
     Each message opens in $EDITOR. When you close it, choose what to do with it:
     (r)eply, (f)orward, (m)ove to a folder, s(p)am, (d)elete (to Trash),
-    (s)kip or (q)uit. After an action the next message opens. A message you act
-    on is marked as read; one you skip, or quit on, stays unread.
+    (u)nsubscribe, (s)kip or (q)uit. After an action the next message opens. A
+    message you act on is marked as read; one you skip, or quit on, stays unread.
+    (u)nsubscribe only shows the link and returns to the choices.
     """
     services = cast(AppContext, ctx.obj).services()
     show_mailbox(services.credentials.config().mailbox)

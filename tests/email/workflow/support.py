@@ -7,7 +7,7 @@ import pytest
 from tests.golden.harness import World, run_scenario
 from umail.imap.client import Folder
 
-MENU = "(r)eply (f)orward (m)ove s(p)am (d)elete (s)kip (q)uit"
+MENU = "(r)eply (f)orward (m)ove s(p)am (d)elete (u)nsubscribe (s)kip (q)uit"
 
 
 def folder(name: str, *flags: str) -> Folder:
