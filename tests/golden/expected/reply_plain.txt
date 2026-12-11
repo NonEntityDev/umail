@@ -2,6 +2,7 @@ exit: 0
 --- stdout ---
 Using mailbox mailbox.
 Sending email. Please review and confirm.
+Review before sending
 Field Value
 From Andre Silva <andre@example.com>
 To "Ludwig, Patricia" <patricia@x.com>

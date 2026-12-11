@@ -2,6 +2,7 @@ exit: 0
 --- stdout ---
 Using mailbox work.
 Listing emails on INBOX with status unread...
+Messages
 UID Flags Message
 103 Dec, 10th of 2026 - 09:30am
 Newest
@@ -16,6 +17,7 @@ On INBOX
 [bold]Old[/]
 c@x.com
 On INBOX
+3 messages found.
 --- stderr ---
 --- lower layers ---
 connect imap.work.test

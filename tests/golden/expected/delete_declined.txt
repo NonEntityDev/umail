@@ -2,11 +2,13 @@ exit: 1
 --- stdout ---
 Using mailbox mailbox.
 Deleting emails from INBOX...
+Messages to delete
 UID Flags Message
 103 Dec, 10th of 2026 - 09:30am
 Newest
 a@x.com
 On INBOX
+1 message found.
 Move this message to Trash? [y/n] (n):
 --- stderr ---
 Aborted. Nothing was changed.

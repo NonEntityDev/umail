@@ -8,7 +8,7 @@ from typing import cast, final
 import pytest
 from typer.testing import CliRunner
 
-from tests.helpers import VALID, write_config
+from tests.helpers import VALID, content, write_config
 from umail.cli import app
 from umail.config import ServerConfig
 from umail.imap import client as imap_client
@@ -276,7 +276,7 @@ def test_summary_lists_everything_with_sizes(
         answer="n\n",
     )  # fmt: skip
 
-    rows = [" ".join(line.split()) for line in output.splitlines()]
+    rows = content(output)
     assert "Sending email. Please review and confirm." in rows
     assert [r for r in rows if r.split(" ")[0] in SUMMARY_LABELS] == [
         "From Andre Silva <andre@example.com>",

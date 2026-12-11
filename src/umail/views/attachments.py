@@ -9,6 +9,7 @@ from rich.text import Text
 from umail.infra.console import out
 from umail.models import AttachmentContent, AttachmentInfo
 from umail.render import markdown
+from umail.views.panel import listing_panel
 
 
 def render_attachments(attachments: Sequence[AttachmentInfo]) -> Table:
@@ -32,7 +33,10 @@ def show_attachments(uid: int, attachments: Sequence[AttachmentInfo]) -> None:
     if not attachments:
         out.print(f"Message {uid} has no attachments.")
         return
-    out.print(render_attachments(attachments))
+    count = len(attachments)
+    found = f"{count} attachment{'' if count == 1 else 's'} found."
+    out.print()
+    out.print(listing_panel(render_attachments(attachments), "Attachments", found))
 
 
 def show_saved(attachment: AttachmentContent, path: Path) -> None:

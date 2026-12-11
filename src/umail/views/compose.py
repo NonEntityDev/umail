@@ -11,6 +11,7 @@ from umail.compose.draft import Draft
 from umail.infra.console import err, out
 from umail.models import Identity, SendReceipt
 from umail.render.markdown import format_size
+from umail.views.panel import listing_panel
 
 
 def show_nothing_changed() -> None:
@@ -74,7 +75,8 @@ def show_review_intro() -> None:
 def show_send_summary(
     identity: Identity, draft: Draft, attachments: Sequence[tuple[str, int]]
 ) -> None:
-    out.print(render_send_summary(identity, draft, attachments))
+    table = render_send_summary(identity, draft, attachments)
+    out.print(listing_panel(table, "Review before sending"))
     out.print()
 
 

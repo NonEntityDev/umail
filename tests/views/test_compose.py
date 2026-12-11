@@ -27,6 +27,7 @@ def test_summary_lists_the_fields_in_the_order_from_to_cc_bcc_subject_attachment
     view.show_send_summary(ME, DRAFT, [("report.pdf", 2048)])
 
     assert content(capsys.readouterr().out) == [
+        "Review before sending",
         "Field Value",
         "From Andre [x] <andre@example.com>",
         "To ana@x.com, Ben <ben@x.com>",
@@ -45,6 +46,7 @@ def test_summary_omits_empty_fields_and_marks_a_missing_subject(
     view.show_send_summary(ME, bare, [])
 
     assert content(capsys.readouterr().out) == [
+        "Review before sending",
         "Field Value",
         "From Andre [x] <andre@example.com>",
         "To a@x.com",

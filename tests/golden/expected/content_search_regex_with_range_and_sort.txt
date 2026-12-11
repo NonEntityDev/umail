@@ -2,6 +2,7 @@ exit: 0
 --- stdout ---
 Using mailbox mailbox.
 Searching emails on All Mail for "from:/^an+a@/", received from 2026-12-01 before 2026-12-10...
+Messages
 UID Flags Message
 103 Dec, 10th of 2026 - 09:30am
 Newest
@@ -16,6 +17,7 @@ On INBOX (UID 12)
 [bold]Old[/]
 c@x.com
 On INBOX (UID 11)
+3 messages found.
 --- stderr ---
 --- lower layers ---
 search_content All Mail field=from value='/^an+a@/' limit=None sort=subject asc after=2026-12-01 before=2026-12-10

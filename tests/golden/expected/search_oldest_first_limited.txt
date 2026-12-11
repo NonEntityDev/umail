@@ -2,11 +2,13 @@ exit: 0
 --- stdout ---
 Using mailbox mailbox.
 Listing up to 1 emails on INBOX with status unread...
+Messages
 UID Flags Message
 103 Dec, 10th of 2026 - 09:30am
 Newest
 a@x.com
 On INBOX
+1 message found.
 --- stderr ---
 --- lower layers ---
 search INBOX unread limit=1 sort=date asc

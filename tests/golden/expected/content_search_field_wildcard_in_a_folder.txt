@@ -2,11 +2,13 @@ exit: 0
 --- stdout ---
 Using mailbox mailbox.
 Searching up to 1 emails on Work for "subject:*netflix*"...
+Messages
 UID Flags Message
 103 Dec, 10th of 2026 - 09:30am
 Newest
 a@x.com
 On Work
+1 message found.
 --- stderr ---
 --- lower layers ---
 search_content Work field=subject value='*netflix*' limit=1 sort=date desc

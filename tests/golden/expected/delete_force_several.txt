@@ -2,6 +2,7 @@ exit: 0
 --- stdout ---
 Using mailbox mailbox.
 Deleting emails from INBOX...
+Messages to delete
 UID Flags Message
 103 Dec, 10th of 2026 - 09:30am
 Newest
@@ -11,6 +12,7 @@ On INBOX
 [bold]Old[/]
 c@x.com
 On INBOX
+2 messages found.
 Moved 2 messages (103, 101) from INBOX to Trash.
 --- stderr ---
 --- lower layers ---

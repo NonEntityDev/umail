@@ -35,6 +35,7 @@ def test_messages_are_listed_with_their_uid_and_summary(
     view.show_messages((ONE, TWO))
 
     assert shown(capsys) == [
+        "Messages",
         "UID Flags Message",
         "7 Dec, 10th of 2026 - 09:30am",
         "Hi",
@@ -42,7 +43,16 @@ def test_messages_are_listed_with_their_uid_and_summary(
         "8 Dec, 10th of 2026 - 09:30am",
         "Yo [b]",
         "b@x.com",
+        "2 messages found.",
     ]
+
+
+def test_one_message_is_counted_in_the_singular(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    view.show_messages((ONE,))
+
+    assert shown(capsys)[-1] == "1 message found."
 
 
 @pytest.mark.parametrize(
@@ -337,7 +347,7 @@ def test_deletion_plan_shows_the_same_summaries_as_a_list(
     planned = shown(capsys)
     view.show_messages((ONE, TWO))
 
-    assert planned == shown(capsys)
+    assert planned == ["Messages to delete", *shown(capsys)[1:]]
 
 
 def test_the_flags_column_follows_the_uid_and_is_centered() -> None:

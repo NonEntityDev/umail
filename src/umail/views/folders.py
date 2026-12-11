@@ -3,7 +3,6 @@
 from collections.abc import Sequence
 
 from rich import box
-from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
@@ -15,8 +14,8 @@ from umail.models import (
     FolderRenameResult,
     FolderToDelete,
 )
+from umail.views.panel import listing_panel
 
-SUMMARY_STYLE = "bright_black"
 FOLDER_STYLE = "purple"
 
 
@@ -49,15 +48,8 @@ def show_folders(folders: Sequence[FolderInfo]) -> None:
     if not folders:
         out.print("No folders found.")
         return
-    panel = Panel(
-        render_folders(folders),
-        title="Folders",
-        title_align="left",
-        subtitle=Text(count_line(len(folders)), style=SUMMARY_STYLE),
-        subtitle_align="right",
-        border_style="dim",
-    )
     out.print()
+    panel = listing_panel(render_folders(folders), "Folders", count_line(len(folders)))
     out.print(panel)
 
 

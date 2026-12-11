@@ -83,10 +83,12 @@ def test_lists_name_size_and_type(
     assert code == 0
     assert content(output) == [
         "Using mailbox mailbox.",
+        "Attachments",
         "# Name Size Type",
         "1 Budget 2027.pdf 19.5 KB application/pdf",
         "2 photos.zip 2.9 MB application/zip",
         "3 tiny.txt 2 B text/plain",
+        "3 attachments found.",
     ]
 
 

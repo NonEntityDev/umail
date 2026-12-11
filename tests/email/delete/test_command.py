@@ -1,5 +1,4 @@
 import imaplib
-import re
 from datetime import datetime
 from pathlib import Path
 from typing import cast, final
@@ -7,7 +6,7 @@ from typing import cast, final
 import pytest
 from typer.testing import CliRunner
 
-from tests.helpers import VALID, write_config
+from tests.helpers import VALID, content, write_config
 from umail.cli import app
 from umail.config import ServerConfig
 from umail.imap import client, locate, messages
@@ -22,7 +21,7 @@ def assert_shown(output: str, uid: int) -> None:
     shown = summary(KNOWN[uid])
     assert format_received(shown.received) in output
     assert shown.subject in output
-    assert re.search(rf"^{uid}\s", output, re.MULTILINE)
+    assert any(line.startswith(f"{uid} ") for line in content(output))
 
 
 def summary(m: Message) -> MessageSummary:

@@ -5,6 +5,7 @@ from collections.abc import Callable, Generator, Sequence
 from datetime import date, datetime
 
 from rich import box
+from rich.panel import Panel
 from rich.table import Column, Table
 from rich.text import Text
 
@@ -15,6 +16,7 @@ from umail.models import (
     MessageSummary,
     MoveResult,
 )
+from umail.views.panel import listing_panel
 
 UID_STYLE = "bright_white"
 DATE_STYLE = "yellow"
@@ -186,7 +188,14 @@ def show_messages(messages: Sequence[MessageSummary]) -> None:
     if not messages:
         out.print("No messages found.")
         return
-    out.print(render_messages(messages))
+    out.print(_panel(messages, "Messages"))
+
+
+def _panel(messages: Sequence[MessageSummary], title: str) -> Panel:
+    """The message table in its box, with how many messages it holds."""
+    count = len(messages)
+    found = f"{count} message{'' if count == 1 else 's'} found."
+    return listing_panel(render_messages(messages), title, found)
 
 
 def show_uids(messages: Sequence[MessageSummary]) -> None:
@@ -204,7 +213,7 @@ def show_deleting(folder: str) -> None:
 
 def show_deletion_plan(plan: MessageDeletionPlan) -> None:
     """The messages about to be deleted, laid out like a search result."""
-    out.print(render_messages(plan.messages))
+    out.print(_panel(plan.messages, "Messages to delete"))
     out.print()
 
 

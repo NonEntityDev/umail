@@ -2,6 +2,7 @@ exit: 0
 --- stdout ---
 Using mailbox mailbox.
 Listing up to 2 emails on INBOX with status all...
+Messages
 UID Flags Message
 103 Dec, 10th of 2026 - 09:30am
 Newest
@@ -12,6 +13,7 @@ With files
 Bob <bob@x.com>
 Attachments: 2 application/pdf, 1 application/zip
 On INBOX
+2 messages found.
 --- stderr ---
 --- lower layers ---
 search INBOX all limit=2 sort=date desc
